@@ -33,5 +33,35 @@ window.__inntakeSyncBoundWorkspace = async () => {
 };
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  // sw.js serves the app from its cache first, so a new version only appears
+  // after it has installed. An iPhone home-screen app is usually resumed rather
+  // than reopened, so look for an update whenever the app comes back to the
+  // front, and reload once the new version has taken over. Never reload over
+  // an open item, dialog or a field being typed in: wait for the next return.
+  const updatingFromOldVersion = Boolean(navigator.serviceWorker.controller);
+  let updateWaiting = false;
+  const busy = () => Boolean(
+    document.querySelector('#editor:not([hidden])') ||
+    document.querySelector('dialog[open]') ||
+    document.activeElement?.matches?.('input:not([type=checkbox], [type=radio], [type=button]), textarea, select, [contenteditable="true"]')
+  );
+  const reloadIfIdle = () => {
+    if (!updateWaiting || document.hidden || busy()) return;
+    updateWaiting = false;
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!updatingFromOldVersion) return;
+    updateWaiting = true;
+    reloadIfIdle();
+  });
+  navigator.serviceWorker.register('./sw.js').then(registration => {
+    const checkForUpdate = () => registration.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      reloadIfIdle();
+      checkForUpdate();
+    });
+    addEventListener('pageshow', event => { if (event.persisted) checkForUpdate(); });
+  }).catch(() => {});
 }
