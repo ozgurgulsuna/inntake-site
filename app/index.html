@@ -2,7 +2,8 @@
 <html lang="en" data-inn-page="library" data-browser-local>
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Reference library</title>
   <link rel="stylesheet" href="./navigation.css">
   <script src="./navigation.js"></script>
@@ -791,6 +792,28 @@ body.compact-navigation .ambient div { width: 120vw; }
       border-width: 0 1px 1px 0; border-radius: 0 0 9px 0;
     }
     #navigation-toggle:focus-visible { outline-offset: -4px; }
+
+    /* iOS home-screen app: the page runs under the status bar and Dynamic Island
+       (viewport-fit=cover). Keep content clear of it, and blur and dim whatever
+       scrolls underneath. The insets are 0 in ordinary browsers. */
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px); --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px);
+    }
+    .library-layout { padding-top: var(--safe-top); padding-bottom: var(--safe-bottom); padding-left: var(--safe-left); padding-right: var(--safe-right); }
+    #navigation-toggle { top: var(--safe-top); left: var(--safe-left); z-index: 9; }
+    body #navigation-pull-hint { top: var(--safe-top); }
+    body[data-navigation-drawer]:not(.compact-navigation, .landscape-navigation) #library-sidebar { padding-top: var(--safe-top); }
+    #editor { top: var(--safe-top); padding-bottom: calc(24px + var(--safe-bottom)); }
+    .safe-area-veil {
+      --veil-fade: min(var(--safe-top), 48px);
+      position: fixed; inset: 0 0 auto 0; z-index: 8; pointer-events: none;
+      height: calc(var(--safe-top) + var(--veil-fade));
+      background: linear-gradient(color-mix(in srgb, var(--background) 28%, transparent) 0 calc(var(--safe-top) * .5), color-mix(in srgb, var(--background) 12%, transparent) var(--safe-top), transparent);
+      -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+      --veil-mask: linear-gradient(#000 0 calc(var(--safe-top) * .55), rgba(0,0,0,.7) var(--safe-top), rgba(0,0,0,.3) calc(var(--safe-top) + var(--veil-fade) * .4), rgba(0,0,0,.1) calc(var(--safe-top) + var(--veil-fade) * .75), transparent);
+      -webkit-mask-image: var(--veil-mask); mask-image: var(--veil-mask);
+    }
     #navigation-toggle .navigation-close-icon,
     body:is([data-navigation-drawer="open"], [data-navigation-drawer="pinned"]) #navigation-toggle .navigation-menu-icon { display: none; }
     body:is([data-navigation-drawer="open"], [data-navigation-drawer="pinned"]) #navigation-toggle .navigation-close-icon { display: block; }
@@ -876,6 +899,7 @@ body.compact-navigation .ambient div { width: 120vw; }
   <link rel="stylesheet" href="./theme-subpixel.css">
 </head>
 <body data-navigation-drawer="closed">
+<div class="safe-area-veil" aria-hidden="true"></div>
   <svg class="pixel-svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
     <defs>
       <filter id="pixelate-icon" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">

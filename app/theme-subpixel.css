@@ -76,10 +76,21 @@
   & body > .ambient::after {
     content: "";
     position: absolute;
-    inset: 8px;
+    inset: 8px; /* runs under the iPhone status bar; the safe-area veil softens it there */
     z-index: 2;
     border-radius: clamp(20px, 4.5vw, 52px);
-    box-shadow: 0 0 0 80px var(--background), inset 0 0 56px 22px var(--background);
+    box-shadow: 0 0 0 96px var(--background), inset 0 0 clamp(26px, 6vw, 56px) clamp(10px, 2.4vw, 22px) var(--background);
+  }
+
+  /* iPhone status-bar strip: a soft colour shift, like the photo's RGB fringes.
+     A wide red-green-blue band slides slowly sideways behind the blur. */
+  & .safe-area-veil {
+    -webkit-backdrop-filter: blur(4px) saturate(1.45) hue-rotate(14deg);
+    backdrop-filter: blur(4px) saturate(1.45) hue-rotate(14deg);
+    background:
+      linear-gradient(90deg, rgba(255, 92, 74, .17), rgba(92, 255, 124, .11), rgba(92, 128, 255, .17), rgba(255, 92, 74, .17)) 0 0 / 300vw 100%,
+      linear-gradient(color-mix(in srgb, var(--background) 24%, transparent) 0 calc(var(--safe-top) * .5), color-mix(in srgb, var(--background) 10%, transparent) var(--safe-top), transparent);
+    animation: subpixel-veil-shift 20s linear infinite;
   }
 
   /* ---- Interface --------------------------------------------------------- */
@@ -177,6 +188,10 @@
 
 /* The grids drift a fraction of a degree and a fraction of a percent, which is
    enough to move the bands of white and coloured dots across the screen. */
+@keyframes subpixel-veil-shift {
+  from { background-position: 0 0, 0 0; }
+  to   { background-position: -300vw 0, 0 0; }
+}
 @keyframes subpixel-wave-g {
   0%   { transform: rotate(-.45deg) scale(1.018) translate(0, 0); }
   50%  { transform: rotate(.25deg)  scale(1.026) translate(2px, -1.5px); }
@@ -189,10 +204,12 @@
 }
 
 :root[data-library-style="subpixel"] body.still-background > .ambient > .subpixel-screen::before,
-:root[data-library-style="subpixel"] body.still-background > .ambient > .subpixel-screen::after { animation: none; }
+:root[data-library-style="subpixel"] body.still-background > .ambient > .subpixel-screen::after,
+:root[data-library-style="subpixel"] body.still-background > .safe-area-veil { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
   :root[data-library-style="subpixel"] body:not(.motion-explicit) > .ambient > .subpixel-screen::before,
-  :root[data-library-style="subpixel"] body:not(.motion-explicit) > .ambient > .subpixel-screen::after { animation: none; }
+  :root[data-library-style="subpixel"] body:not(.motion-explicit) > .ambient > .subpixel-screen::after,
+  :root[data-library-style="subpixel"] body:not(.motion-explicit) > .safe-area-veil { animation: none; }
   :root[data-library-style="subpixel"] .card { transition: none; }
 }
