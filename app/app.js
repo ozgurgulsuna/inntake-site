@@ -63,5 +63,10 @@ if ('serviceWorker' in navigator) {
       checkForUpdate();
     });
     addEventListener('pageshow', event => { if (event.persisted) checkForUpdate(); });
+    // iOS home-screen apps rarely run the browser's own update check
+    // (WebKit bug 199110), so also ask shortly after launch and every few
+    // minutes while the app is on screen. sw.js is tiny, so this is cheap.
+    setTimeout(checkForUpdate, 15000);
+    setInterval(() => { if (!document.hidden) checkForUpdate(); }, 5 * 60 * 1000);
   }).catch(() => {});
 }
