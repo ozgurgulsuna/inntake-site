@@ -1,0 +1,198 @@
+/* Subpixel: a screen photographed up close. Soft light glows through a lattice
+   of red, green and blue dots. The three colour grids are slightly scaled and
+   rotated against each other, so where they line up the dots turn white and
+   where they drift apart they split into colours, in slow moiré waves. The
+   rounded, dark edge is the bezel of the photographed screen. */
+
+:root[data-library-style="subpixel"] {
+  --ink: #ececf2;
+  --muted: #9d9daa;
+  --line: rgba(255, 255, 255, 0.08);
+  --sp-pitch: 8px;          /* horizontal distance between dots */
+  --sp-row: 7px;            /* hex lattice row height (pitch × 0.866) */
+  --sp-red: #ff5c4a;
+  --sp-green: #5cff7c;
+  --sp-blue: #5c80ff;
+  --sp-gap: #3e3e44;        /* how much light leaks between dots */
+  --sp-surface: color-mix(in srgb, var(--card) 94%, transparent);
+  --sp-surface-hover: color-mix(in srgb, var(--card) 90%, #ffffff 4%);
+  --sp-fill: color-mix(in srgb, var(--background) 72%, transparent);
+  --sp-fill-hover: color-mix(in srgb, var(--card) 82%, transparent);
+  --sp-fringe: -0.6px 0 rgba(255, 104, 84, 0.55), 0.6px 0 rgba(96, 146, 255, 0.55), 0 1px 14px rgba(0, 0, 0, 0.65);
+  --sp-edge: -1px 0 0 rgba(255, 112, 92, 0.12), 1px 0 0 rgba(100, 150, 255, 0.12);
+  accent-color: var(--accent);
+
+  & body { background: var(--background); color: var(--ink); }
+
+  /* ---- The photographed screen ------------------------------------------ */
+  & body > .ambient { background: var(--background); }
+
+  /* Broad light coming in from the left, darker towards the top right. */
+  & body > .ambient div { filter: blur(70px) brightness(2.05); }
+  & body > .ambient div:nth-child(1) { top: -12%; left: -20%; width: 80vw; height: 110vh; opacity: .92; }
+  & body > .ambient div:nth-child(2) { top: auto; bottom: -32%; left: 4%; right: auto; width: 62vw; height: 72vh; opacity: .72; }
+  & body > .ambient div:nth-child(3) { top: 26%; left: 28%; width: 42vw; height: 60vh; opacity: .55; }
+
+  /* The dot mask: gap colour plus the red grid, multiplied over the light. */
+  & body > .ambient > .subpixel-screen {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    mix-blend-mode: multiply;
+    background:
+      radial-gradient(circle at 50% 25%, var(--sp-red) 0, var(--sp-red) 1.1px, color-mix(in srgb, var(--sp-red) 62%, transparent) 2px, color-mix(in srgb, var(--sp-red) 18%, transparent) 2.9px, transparent 3.6px)
+        0 0 / var(--sp-pitch) calc(var(--sp-row) * 2),
+      radial-gradient(circle at 50% 25%, var(--sp-red) 0, var(--sp-red) 1.1px, color-mix(in srgb, var(--sp-red) 62%, transparent) 2px, color-mix(in srgb, var(--sp-red) 18%, transparent) 2.9px, transparent 3.6px)
+        calc(var(--sp-pitch) / 2) var(--sp-row) / var(--sp-pitch) calc(var(--sp-row) * 2),
+      var(--sp-gap);
+  }
+
+  /* Green and blue grids, added with screen so overlapping dots turn white. */
+  & body > .ambient > .subpixel-screen::before,
+  & body > .ambient > .subpixel-screen::after {
+    content: "";
+    position: absolute;
+    inset: -14%;
+    mix-blend-mode: screen;
+    will-change: transform;
+    animation: subpixel-wave-g 26s ease-in-out infinite alternate;
+    background:
+      radial-gradient(circle at 50% 25%, var(--sp-dot) 0, var(--sp-dot) 1.1px, color-mix(in srgb, var(--sp-dot) 62%, transparent) 2px, color-mix(in srgb, var(--sp-dot) 18%, transparent) 2.9px, transparent 3.6px)
+        0 0 / var(--sp-pitch) calc(var(--sp-row) * 2),
+      radial-gradient(circle at 50% 25%, var(--sp-dot) 0, var(--sp-dot) 1.1px, color-mix(in srgb, var(--sp-dot) 62%, transparent) 2px, color-mix(in srgb, var(--sp-dot) 18%, transparent) 2.9px, transparent 3.6px)
+        calc(var(--sp-pitch) / 2) var(--sp-row) / var(--sp-pitch) calc(var(--sp-row) * 2);
+  }
+  & body > .ambient > .subpixel-screen::before { --sp-dot: var(--sp-green); transform: rotate(-.45deg) scale(1.018); }
+  & body > .ambient > .subpixel-screen::after {
+    --sp-dot: var(--sp-blue);
+    transform: rotate(.5deg) scale(.982);
+    animation-name: subpixel-wave-b;
+    animation-duration: 34s;
+  }
+
+  /* Rounded bezel: dark, out-of-focus edge with soft rounded corners. */
+  & body > .ambient::after {
+    content: "";
+    position: absolute;
+    inset: 8px;
+    z-index: 2;
+    border-radius: clamp(20px, 4.5vw, 52px);
+    box-shadow: 0 0 0 80px var(--background), inset 0 0 56px 22px var(--background);
+  }
+
+  /* ---- Interface --------------------------------------------------------- */
+  & #library-sidebar {
+    background: color-mix(in srgb, var(--background) 84%, transparent);
+    border-inline-end: 1px solid var(--line);
+  }
+
+  & .library-brand { color: var(--ink); text-shadow: var(--sp-fringe); letter-spacing: .01em; }
+  & #view-title { color: var(--ink); text-shadow: var(--sp-fringe); letter-spacing: -.012em; }
+  & #count-line {
+    width: fit-content; padding: 1px 10px; margin-inline-start: -10px; border-radius: 999px;
+    background: color-mix(in srgb, var(--background) 70%, transparent);
+    color: color-mix(in srgb, var(--ink) 80%, var(--muted));
+  }
+  &[data-collection-active] #view-title .collection-icon { color: var(--accent); }
+
+  & .card {
+    background: var(--sp-surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--sp-edge), 0 8px 26px rgba(0, 0, 0, 0.30);
+    transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+  }
+  & .card:hover {
+    background: var(--sp-surface-hover);
+    border-color: color-mix(in srgb, var(--accent) 36%, rgba(255, 255, 255, 0.12));
+    box-shadow: -1.5px 0 0 rgba(255, 112, 92, 0.32), 1.5px 0 0 rgba(100, 150, 255, 0.32), 0 10px 30px rgba(0, 0, 0, 0.36);
+  }
+  & .card .card-title { color: var(--ink); }
+  & .card .summary { color: var(--muted); }
+  & .card .card-media { border-radius: 10px; }
+  & .card .tag {
+    background: var(--sp-fill);
+    border: 0;
+    border-radius: 999px;
+    padding: 2px 8px;
+    font: 500 11px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    color: var(--muted);
+  }
+
+  & #search {
+    background: var(--sp-fill);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--ink);
+  }
+  & #search::placeholder { color: var(--muted); opacity: .9; }
+  & #search:focus { background: var(--sp-fill-hover); border-color: var(--accent); outline: none; box-shadow: var(--sp-edge); }
+
+  & .view-switch { background: var(--sp-fill); border: 0; border-radius: 10px; padding: 2px; gap: 2px; }
+  & .view-switch button { border: 0; border-radius: 8px; color: var(--muted); }
+  & .view-switch button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.13); color: var(--ink); box-shadow: var(--sp-edge); }
+
+  & .toolbar :is(select, summary) { background-color: var(--sp-fill); border: 0; border-radius: 9px; }
+  & .toolbar :is(select, summary):hover { background-color: var(--sp-fill-hover); }
+
+  & .capture-buttons > button { border: 0; background: transparent; box-shadow: none; border-radius: 10px; }
+  & #capture-paste {
+    --capture-face: var(--accent);
+    --capture-border: transparent;
+    --capture-shadow: -1px 0 0 rgba(255, 112, 92, 0.45), 1px 0 0 rgba(100, 150, 255, 0.45);
+    color: var(--capture-ink, #16161a);
+    font-weight: 600;
+  }
+  & #capture-paste:hover:not(:disabled) { --capture-face: color-mix(in srgb, var(--accent) 88%, #fff); }
+  & #capture-open { --capture-face: var(--sp-fill); --capture-border: transparent; --capture-shadow: none; color: var(--ink); }
+  & #capture-open:hover:not(:disabled) { --capture-face: var(--sp-fill-hover); }
+
+  & .collection-row { border-radius: 8px; border: 0; }
+  & .collection-row:hover { background: rgba(255, 255, 255, 0.05); }
+  & #library-sidebar .collection-row.selected {
+    background: color-mix(in srgb, var(--accent) 18%, rgba(255, 255, 255, 0.04));
+    box-shadow: var(--sp-edge);
+  }
+
+  & :is(dialog, .filter-panel, .collection-menu-options, .card-actions-menu > div, #edit-collections, #action-status, #drag-feedback) {
+    background: color-mix(in srgb, var(--card) 90%, transparent);
+    backdrop-filter: blur(22px) saturate(1.2);
+    -webkit-backdrop-filter: blur(22px) saturate(1.2);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 14px;
+    box-shadow: var(--sp-edge), 0 18px 48px rgba(0, 0, 0, 0.5);
+  }
+  & #editor { background: color-mix(in srgb, var(--card) 96%, var(--background)); border-inline-start: 1px solid var(--line); }
+  & #settings-nav button { background: transparent; border-color: transparent; border-radius: 8px; }
+  & #settings-nav button:hover { background: rgba(255, 255, 255, 0.06); color: var(--ink); }
+  & #settings-nav button[aria-current="page"] { background: color-mix(in srgb, var(--accent) 20%, rgba(255, 255, 255, 0.05)); border-color: transparent; color: var(--ink); }
+
+  & #table-wrap { background: var(--sp-surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  & #table-wrap th { color: var(--muted); font: 600 11px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; text-transform: uppercase; letter-spacing: .05em; }
+  & #empty { background: var(--sp-surface); border: 1px solid var(--line); border-radius: 14px; }
+  & :is(button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+/* The grids drift a fraction of a degree and a fraction of a percent, which is
+   enough to move the bands of white and coloured dots across the screen. */
+@keyframes subpixel-wave-g {
+  0%   { transform: rotate(-.45deg) scale(1.018) translate(0, 0); }
+  50%  { transform: rotate(.25deg)  scale(1.026) translate(2px, -1.5px); }
+  100% { transform: rotate(.60deg)  scale(1.014) translate(-1.5px, 2px); }
+}
+@keyframes subpixel-wave-b {
+  0%   { transform: rotate(.50deg)  scale(.982) translate(0, 0); }
+  50%  { transform: rotate(-.30deg) scale(.975) translate(-2px, 1.5px); }
+  100% { transform: rotate(-.55deg) scale(.986) translate(1.5px, -2px); }
+}
+
+:root[data-library-style="subpixel"] body.still-background > .ambient > .subpixel-screen::before,
+:root[data-library-style="subpixel"] body.still-background > .ambient > .subpixel-screen::after { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-library-style="subpixel"] body:not(.motion-explicit) > .ambient > .subpixel-screen::before,
+  :root[data-library-style="subpixel"] body:not(.motion-explicit) > .ambient > .subpixel-screen::after { animation: none; }
+  :root[data-library-style="subpixel"] .card { transition: none; }
+}

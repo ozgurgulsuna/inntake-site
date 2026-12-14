@@ -691,7 +691,8 @@ const libraryStyles = {
   pixel: {label: 'Pixel inntake', palette: ['#241a16','#33261f','#f6cd8b','#7c5433','#5e462d','#44372d']},
   minimal: {label: 'Minimal', palette: ['#111214','#181a1e','#d4dbe3','#38414d','#2e3640','#28313a']},
   pasteinn: {label: 'Party Pixel', palette: ['#15201b','#202c23','#eba46e','#3b5a42','#595130','#2d473d']},
-  apple: {label: 'Apple UI', palette: ['#161618','#222225','#0a84ff','#1b4f8c','#2c3f66','#1f4d57']}
+  apple: {label: 'Apple UI', palette: ['#161618','#222225','#0a84ff','#1b4f8c','#2c3f66','#1f4d57']},
+  subpixel: {label: 'Subpixel', palette: ['#151516','#1e1e22','#c4c7f2','#8c8cae','#66708f','#94807a']}
 };
 const styleKey = 'inntake-library-style';
 const stylePicker = $('#library-style');
