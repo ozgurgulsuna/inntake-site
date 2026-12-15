@@ -15,9 +15,11 @@
   --sp-dot-r: calc(var(--sp-pitch) * .18);
   --sp-dot-glow: calc(var(--sp-pitch) * .25);
   --sp-dot-edge: calc(var(--sp-pitch) * .36);
-  --sp-red: #ff5c4a;
-  --sp-green: #5cff7c;
-  --sp-blue: #5c80ff;
+  /* Close to pure, so overlaps mix like light: red and green make yellow, red
+     and blue pink, green and blue cyan, and all three white. */
+  --sp-red: #ff3528;
+  --sp-green: #35ff55;
+  --sp-blue: #3560ff;
   --sp-gap: #3e3e44;        /* how much light leaks between dots */
   --sp-surface: color-mix(in srgb, var(--card) 94%, transparent);
   --sp-surface-hover: color-mix(in srgb, var(--card) 90%, #ffffff 4%);
@@ -52,9 +54,11 @@
       radial-gradient(circle at 50% 25%, var(--sp-red) var(--sp-dot-r), color-mix(in srgb, var(--sp-red) 38%, transparent) var(--sp-dot-glow), transparent var(--sp-dot-edge))
         calc(var(--sp-pitch) / 2) var(--sp-row) / var(--sp-pitch) calc(var(--sp-row) * 2),
       var(--sp-gap);
+    background-blend-mode: lighten;
   }
 
-  /* Green and blue grids, added with screen so overlapping dots turn white.
+  /* Green and blue grids. Like the red one they keep the brighter value in each
+     colour channel, so overlapping dots add up without washing out.
      Each sits about a third of a pitch to one side of the red grid, so at rest
      the three colours stand apart, and only meet where the drift lines them up. */
   & body > .ambient > .subpixel-screen::before,
@@ -62,7 +66,7 @@
     content: "";
     position: absolute;
     inset: -14%;
-    mix-blend-mode: screen;
+    mix-blend-mode: lighten;
     will-change: transform;
     animation: subpixel-wave-g 26s ease-in-out infinite alternate;
     background:
