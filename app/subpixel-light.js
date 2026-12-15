@@ -1,8 +1,7 @@
-// Draws the Subpixel style's background with WebGL: red, green and blue dots on
-// one shared lattice, each colour nudged by its own slow, smooth noise. Because
-// no grid is rotated or stretched against another, the colours meet in soft,
-// wandering patches instead of regular moiré bands. Where the light is strong
-// the dots swell, overlap and blur; where it is weak they are small and faint.
+// Draws the Subpixel style's background with WebGL: red, green and blue dots close
+// together on one shared lattice, with a hint of moiré from faint, slightly mismatched
+// copies. Where the light is strong the dots swell, overlap and blur; where it ends they
+// are small and faint. The glass is flat and bends sharply along the screen's edges.
 // Without WebGL the stylesheet's own dots stay in place.
 
 const ambient = document.querySelector('body > .ambient');
@@ -21,11 +20,12 @@ uniform vec3 glowA, glowB, glowC;
 const float CENTRE_BLUR = 1.0;   // how far bright dots melt together
 const float BURN = 1.1;          // overexposure in the hottest part
 const float ZOOM = 0.10;         // how much larger the pattern gets in the centre
-const float RIM = 1.15;          // how sharply the glass bends right at the edges
+const float RIM = 1.55;          // how sharply the glass bends right at the edges
 const float OUTSIDE = 0.05;      // light left where the glow has ended
 const float WAVE = 60.;          // length of the noise waves, in pitches
 const float WANDER = 0.35;       // shared dot movement, in pitches
 const float SPLIT = 0.105;       // each colour's distance from its trio's middle: a third would keep them apart
+const float MOIRE = 0.26;        // how strongly the mismatched grids show through
 const float CLOUDS = 0.12;       // colour drift in the blurred areas
 
 vec2 hash(vec2 p) {
@@ -56,6 +56,11 @@ float lattice(vec2 p) {
   return (cos(k * (p.x - h * p.y)) + cos(k * (p.x + h * p.y)) + cos(k * 2. * h * p.y) + 1.5) / 4.5;
 }
 
+// The same lattice turned and stretched a little, to beat against the straight one.
+float askew(vec2 p, float turn, float stretch) {
+  return lattice(mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * p * stretch);
+}
+
 float pool(vec2 uv, vec2 centre, vec2 radius, vec3 phase) {
   centre += radius * (.50 * sin(vec2(time * .34, time * .29) + phase.xy) + .16 * sin(vec2(time * .61, time * .53) + phase.yz));
   vec2 d = (uv - centre) / (radius * (1. + .14 * sin(time * .27 + phase.z)));
@@ -69,8 +74,9 @@ void main() {
   // Curved-edge glass: flat nearly everywhere, then a sharp bend in the last stretch.
   // Each side bends on its own, so the corners round off without a crease.
   vec2 q = css / size * 2. - 1.;
-  float reachIn = min(34., min(size.x, size.y) * .05);
-  vec2 bend = exp(-(size * .5 - abs(css - size * .5)) / reachIn);
+  float reachIn = min(30., min(size.x, size.y) * .05);
+  vec2 inwards = (size * .5 - abs(css - size * .5)) / reachIn;
+  vec2 bend = exp(-inwards * inwards);
   float rim = 1. - (1. - bend.x) * (1. - bend.y);
   css += sign(q) * bend * reachIn * RIM;
   vec2 uv = css / size;
@@ -100,11 +106,18 @@ void main() {
   vec2 green = wander(noise + 53., time * .31);
   vec2 blue = wander(noise + 91., time * .23);
   // The three colours form small triangles on one shared lattice, close enough to
-  // overlap a little. The distance never changes, so no moiré bands can form.
+  // overlap a little. On their own they can't form moiré bands.
   vec3 peak = vec3(
     lattice(p - SPLIT * vec2(1., 0.)),
     lattice(p - SPLIT * vec2(-.5, .866)),
     lattice(p - SPLIT * vec2(-.5, -.866)));
+
+  // A hint of moiré: mix in slightly mismatched grids, whose wide, soft bands drift.
+  float sway = .004 * sin(time * .13);
+  peak = mix(peak, vec3(
+    askew(p - SPLIT * vec2(1., 0.), .012 + sway, 1.003),
+    askew(p - SPLIT * vec2(-.5, .866), -.011 + sway, 1.009),
+    askew(p - SPLIT * vec2(-.5, -.866), .004 - sway, .988)), MOIRE);
 
   // Stronger light makes larger dots. A lens focuses green best and blue worst.
   vec3 edge = mix(vec3(.68), vec3(.42), mix(light * light, vec3(heat), .5));
