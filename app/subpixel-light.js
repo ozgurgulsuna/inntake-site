@@ -23,8 +23,8 @@ const float BURN = 1.1;          // overexposure in the hottest part
 const float OUTSIDE = 0.12;      // light left in the darkest areas
 const float WAVE = 60.;          // length of the noise waves, in pitches
 const float WANDER = 0.35;       // shared dot movement, in pitches
-const float SPLIT = 0.17;        // how far each colour sits from its trio's middle, in pitches
-const float SPLIT_NOISE = 0.16;  // how much that distance varies
+const float SPLIT = 0.06;        // how far each colour sits from its trio's middle, in pitches
+const float SPLIT_NOISE = 0.04;  // how much that distance varies
 const float CLOUDS = 0.07;       // colour drift in the blurred areas
 
 vec2 hash(vec2 p) {
@@ -93,7 +93,7 @@ void main() {
 
   // Stronger light makes larger dots. A lens focuses green best and blue worst.
   vec3 edge = mix(vec3(.72), vec3(.34), mix(light * light, vec3(heat), .5));
-  vec3 soft = mix(vec3(.13), vec3(.58), melt) * vec3(1., .95, 1.06);
+  vec3 soft = mix(vec3(.13), vec3(.58), melt) * vec3(1., .98, 1.03);
   vec3 dots = smoothstep(edge - soft, edge + soft, peak);
   // Out of focus, they melt into soft clouds of whichever colour is ahead there.
   vec3 clouds = .56 + CLOUDS * vec3(red.x, green.x, blue.x);
