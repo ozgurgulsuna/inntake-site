@@ -16,7 +16,6 @@ uniform float scale;    // canvas pixels per CSS pixel
 uniform vec2 cell;      // canvas pixels between dots, and between rows
 uniform float time;     // seconds
 uniform vec3 glowA, glowB, glowC;
-uniform vec3 frame;     // the colour around the screen
 
 const float CENTRE_BLUR = 1.0;   // how far bright dots melt together
 const float BURN = 1.1;          // overexposure in the hottest part
@@ -152,12 +151,14 @@ void main() {
   colour = 1. - exp(-colour * (1.6 + BURN * heat));
 
   // Light catching the shoulder of the roll, strongest towards the top left.
-  colour += vec3(.80, .86, 1.) * .07 * roll * roll * height * 2. * smoothstep(.9, -.9, (q.x + q.y) * .5);
-  // Brightness follows the shape of the glass, then the frame begins at once.
-  colour = mix(frame, colour * height, clamp(depth * scale + .5, 0., 1.));
+  colour += vec3(.80, .86, 1.) * .07 * roll * roll * height * 2. * smoothstep(.9, -.9, (q.x + q.y) * .5) * strength;
+  // Clip the last trace of light, so unlit glass is truly black.
+  colour = max(colour - .016, 0.) * 1.016;
+  // Brightness follows the shape of the glass, then the black frame begins at once.
+  colour *= height * clamp(depth * scale + .5, 0., 1.);
 
   // A trace of grain hides banding in the wide, smooth gradients.
-  colour += (hash(gl_FragCoord.xy).x - .5) / 255.;
+  colour += (hash(gl_FragCoord.xy).x - .5) / 255. * step(.004, colour);
   gl_FragColor = vec4(colour, 1.);
 }`;
 
@@ -200,12 +201,12 @@ function start() {
   gl.enableVertexAttribArray(corner);
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
 
-  const uniform = Object.fromEntries(['size', 'scale', 'cell', 'time', 'glowA', 'glowB', 'glowC', 'frame']
+  const uniform = Object.fromEntries(['size', 'scale', 'cell', 'time', 'glowA', 'glowB', 'glowC']
     .map(name => [name, gl.getUniformLocation(program, name)]));
   const names = ['--glow-a', '--glow-b', '--glow-c'];
   // The app fades its glow colours with a CSS transition, so after a change keep
   // reading them until that has finished.
-  let glow = names.map(readGlow), surround = readColour('--background'), settled = performance.now() + 2000;
+  let glow = names.map(readGlow), settled = performance.now() + 2000;
   let frame = 0, last = 0, clock = 40, stopped = false;
 
   const still = () => document.body.classList.contains('still-background') ||
@@ -231,7 +232,6 @@ function start() {
     gl.uniform3fv(uniform.glowA, glow[0]);
     gl.uniform3fv(uniform.glowB, glow[1]);
     gl.uniform3fv(uniform.glowC, glow[2]);
-    gl.uniform3fv(uniform.frame, surround);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
@@ -244,10 +244,7 @@ function start() {
       const step = Math.min(.1, (now - last) / 1000);
       last = now;
       if (!still()) clock += step;
-      if (fading) {
-        glow = names.map(readGlow);
-        surround = readColour('--background');
-      }
+      if (fading) glow = names.map(readGlow);
       draw();
     }
     if (!still() || fading) frame = requestAnimationFrame(tick);
