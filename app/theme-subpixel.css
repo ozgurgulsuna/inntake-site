@@ -202,13 +202,12 @@
   & :is(button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 
-/* Keep the same close-up on any screen: about as many dots along the long edge
-   as a phone shows, and never smaller than the phone's 8px, so a wide desktop
-   window doesn't shrink the lattice into a fine mesh. Whole pixels keep the
-   dots crisp. Older browsers keep the fixed 8px lattice. */
+/* Let the dots grow with the window's long edge, never below the phone's 8px, so
+   a wide desktop window doesn't shrink the lattice into a fine mesh. Whole
+   pixels keep the dots even. Older browsers keep the fixed 8px lattice. */
 @supports (width: round(1px, 1px)) {
   :root[data-library-style="subpixel"] {
-    --sp-pitch: round(max(8px, .92vmax), 1px);
+    --sp-pitch: round(max(8px, .64vmax), 1px);
     --sp-row: round(var(--sp-pitch) * .875, 1px);
   }
 }
