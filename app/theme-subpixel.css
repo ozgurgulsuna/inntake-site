@@ -20,7 +20,7 @@
   --sp-red: #ff3528;
   --sp-green: #35ff55;
   --sp-blue: #3560ff;
-  --sp-gap: #3e3e44;        /* how much light leaks between dots */
+  --sp-gap: #606066;        /* how much light spills between dots */
   --sp-surface: color-mix(in srgb, var(--card) 94%, transparent);
   --sp-surface-hover: color-mix(in srgb, var(--card) 90%, #ffffff 4%);
   --sp-fill: color-mix(in srgb, var(--background) 72%, transparent);
@@ -32,7 +32,8 @@
   & body { background: var(--background); color: var(--ink); }
 
   /* ---- The photographed screen ------------------------------------------ */
-  & body > .ambient { background: var(--background); }
+  /* A faint light everywhere, so the dots never go fully dark. */
+  & body > .ambient { background: color-mix(in srgb, var(--glow-a) 58%, var(--background)); }
 
   /* Broad light coming in from the left, darker towards the top right. The blur
      grows with the window, so the three lights melt into one gradient. */
@@ -117,7 +118,7 @@
   }
 
   & .library-brand { color: var(--ink); text-shadow: var(--sp-fringe); letter-spacing: .01em; }
-  & #view-title { color: var(--ink); text-shadow: var(--sp-fringe); letter-spacing: -.012em; }
+  & #view-title { color: var(--ink); text-shadow: var(--sp-fringe), 0 0 3px rgba(0, 0, 0, .75), 0 0 12px rgba(0, 0, 0, .8); letter-spacing: -.012em; }
   & #count-line {
     width: fit-content; padding: 1px 10px; margin-inline-start: -10px; border-radius: 999px;
     background: color-mix(in srgb, var(--background) 70%, transparent);
@@ -220,14 +221,14 @@
    Occlusion: the black mask sits slightly above the lights, so away from the
    centre it covers one side of each green and blue dot. Its holes line up in the
    middle and are spaced half a percent wider, which makes them slide outwards.
-   Banding: a camera's shutter catches the screen mid-refresh as dim bands that
-   roll down it. They repeat every 60vh, so one is always in view.
    Dot size: the contrast step turns light into size. Where a colour is strong its
    dots grow into their neighbours and mix; where it is weak they shrink apart.
    So the gradient is drawn by how far the three colours overlap. Contrast also
-   hardens the dots' edges, so a slight blur after it makes them soft again. */
+   hardens the dots' edges, so a slight blur after it makes them soft again.
+   Spill: bright light also fills the gaps between dots, which softens them, and
+   the contrast step cuts that spill where light is dim, so those dots stay crisp. */
 :root[data-library-style="subpixel"] body > .ambient {
-  filter: brightness(1.3) contrast(1.5) saturate(.8) blur(calc(var(--sp-pitch) * .08));
+  filter: brightness(1.3) contrast(1.5) saturate(.8) blur(calc(var(--sp-pitch) * .045));
   & > .subpixel-screen {
     background-position: 50% 50%, calc(50% + var(--sp-pitch) / 2) calc(50% + var(--sp-row)), 0 0;
   }
@@ -255,16 +256,7 @@
     --sp-dot-glow: calc(var(--sp-pitch) * .32);
     --sp-dot-edge: calc(var(--sp-pitch) * .435);
   }
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -60vh 0 0;
-    z-index: 2;
-    background: linear-gradient(transparent 20%, rgb(0 0 0 / .42) 42% 58%, transparent 80%) 0 0 / 100% 60vh;
-    animation: subpixel-band 11s linear infinite;
-  }
 }
-@keyframes subpixel-band { to { transform: translateY(60vh); } }
 
 /* The grids turn by under a degree, stretch by a few percent and slide by up
    to half a pitch, enough to move the bands where the colours meet. */
@@ -283,13 +275,11 @@
   100% { transform: rotate(-.8deg) scale(.98)  translate(calc(var(--sp-pitch) * .4), calc(var(--sp-pitch) * -.35)); }
 }
 
-:root[data-library-style="subpixel"] body.still-background > .ambient::before,
 :root[data-library-style="subpixel"] body.still-background > .ambient > .subpixel-screen::before,
 :root[data-library-style="subpixel"] body.still-background > .ambient > .subpixel-screen::after,
 :root[data-library-style="subpixel"] body.still-background > .safe-area-veil { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-library-style="subpixel"] body:not(.motion-explicit) > .ambient::before,
   :root[data-library-style="subpixel"] body:not(.motion-explicit) > .ambient > .subpixel-screen::before,
   :root[data-library-style="subpixel"] body:not(.motion-explicit) > .ambient > .subpixel-screen::after,
   :root[data-library-style="subpixel"] body:not(.motion-explicit) > .safe-area-veil { animation: none; }
