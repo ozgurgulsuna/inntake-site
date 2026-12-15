@@ -10,9 +10,10 @@
   --line: rgba(255, 255, 255, 0.08);
   --sp-pitch: 8px;          /* horizontal distance between dots */
   --sp-row: 7px;            /* hex lattice row height (pitch × 0.866) */
-  /* Each dot is a solid disc with a one-pixel edge, sized from the pitch. */
-  --sp-dot-r: calc(var(--sp-pitch) * .3);
-  --sp-dot-edge: calc(var(--sp-dot-r) + 1px);
+  /* Each dot is a small solid disc with a hairline edge, sized from the pitch,
+     so dark gaps stay open between them. */
+  --sp-dot-r: calc(var(--sp-pitch) * .2);
+  --sp-dot-edge: calc(var(--sp-dot-r) + .6px);
   --sp-red: #ff5c4a;
   --sp-green: #5cff7c;
   --sp-blue: #5c80ff;
@@ -31,7 +32,7 @@
   & body > .ambient { background: var(--background); }
 
   /* Broad light coming in from the left, darker towards the top right. */
-  & body > .ambient div { filter: blur(70px) brightness(2.05); }
+  & body > .ambient div { filter: blur(70px) brightness(2.6); }
   & body > .ambient div:nth-child(1) { top: -12%; left: -20%; width: 80vw; height: 110vh; opacity: .92; }
   & body > .ambient div:nth-child(2) { top: auto; bottom: -32%; left: 4%; right: auto; width: 62vw; height: 72vh; opacity: .72; }
   & body > .ambient div:nth-child(3) { top: 26%; left: 28%; width: 42vw; height: 60vh; opacity: .55; }
@@ -52,7 +53,9 @@
       var(--sp-gap);
   }
 
-  /* Green and blue grids, added with screen so overlapping dots turn white. */
+  /* Green and blue grids, added with screen so overlapping dots turn white.
+     Each sits about a third of a pitch to one side of the red grid, so at rest
+     the three colours stand apart, and only meet where the drift lines them up. */
   & body > .ambient > .subpixel-screen::before,
   & body > .ambient > .subpixel-screen::after {
     content: "";
@@ -63,14 +66,19 @@
     animation: subpixel-wave-g 26s ease-in-out infinite alternate;
     background:
       radial-gradient(circle at 50% 25%, var(--sp-dot) var(--sp-dot-r), transparent var(--sp-dot-edge))
-        0 0 / var(--sp-pitch) calc(var(--sp-row) * 2),
+        var(--sp-shift) 0 / var(--sp-pitch) calc(var(--sp-row) * 2),
       radial-gradient(circle at 50% 25%, var(--sp-dot) var(--sp-dot-r), transparent var(--sp-dot-edge))
-        calc(var(--sp-pitch) / 2) var(--sp-row) / var(--sp-pitch) calc(var(--sp-row) * 2);
+        calc(var(--sp-pitch) / 2 + var(--sp-shift)) var(--sp-row) / var(--sp-pitch) calc(var(--sp-row) * 2);
   }
-  & body > .ambient > .subpixel-screen::before { --sp-dot: var(--sp-green); transform: rotate(-.45deg) scale(1.018); }
+  & body > .ambient > .subpixel-screen::before {
+    --sp-dot: var(--sp-green);
+    --sp-shift: calc(var(--sp-pitch) * .36);
+    transform: rotate(-.7deg) scale(1.026);
+  }
   & body > .ambient > .subpixel-screen::after {
     --sp-dot: var(--sp-blue);
-    transform: rotate(.5deg) scale(.982);
+    --sp-shift: calc(var(--sp-pitch) * -.36);
+    transform: rotate(.75deg) scale(.974);
     animation-name: subpixel-wave-b;
     animation-duration: 34s;
   }
@@ -200,21 +208,21 @@
   }
 }
 
-/* The grids drift a fraction of a degree and a fraction of a percent, which is
-   enough to move the bands of white and coloured dots across the screen. */
+/* The grids turn by under a degree, stretch by a few percent and slide by up
+   to half a pitch, enough to move the bands where the colours meet. */
 @keyframes subpixel-veil-shift {
   from { background-position: 0 0, 0 0; }
   to   { background-position: -300vw 0, 0 0; }
 }
 @keyframes subpixel-wave-g {
-  0%   { transform: rotate(-.45deg) scale(1.018) translate(0, 0); }
-  50%  { transform: rotate(.25deg)  scale(1.026) translate(2px, -1.5px); }
-  100% { transform: rotate(.60deg)  scale(1.014) translate(-1.5px, 2px); }
+  0%   { transform: rotate(-.7deg) scale(1.026) translate(0, 0); }
+  50%  { transform: rotate(.4deg)  scale(1.036) translate(calc(var(--sp-pitch) * .45), calc(var(--sp-pitch) * -.3)); }
+  100% { transform: rotate(.85deg) scale(1.02)  translate(calc(var(--sp-pitch) * -.4), calc(var(--sp-pitch) * .35)); }
 }
 @keyframes subpixel-wave-b {
-  0%   { transform: rotate(.50deg)  scale(.982) translate(0, 0); }
-  50%  { transform: rotate(-.30deg) scale(.975) translate(-2px, 1.5px); }
-  100% { transform: rotate(-.55deg) scale(.986) translate(1.5px, -2px); }
+  0%   { transform: rotate(.75deg) scale(.974) translate(0, 0); }
+  50%  { transform: rotate(-.45deg) scale(.966) translate(calc(var(--sp-pitch) * -.45), calc(var(--sp-pitch) * .3)); }
+  100% { transform: rotate(-.8deg) scale(.98)  translate(calc(var(--sp-pitch) * .4), calc(var(--sp-pitch) * -.35)); }
 }
 
 :root[data-library-style="subpixel"] body.still-background > .ambient > .subpixel-screen::before,
