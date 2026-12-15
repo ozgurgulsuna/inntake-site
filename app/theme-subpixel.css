@@ -224,9 +224,10 @@
    roll down it. They repeat every 60vh, so one is always in view.
    Dot size: the contrast step turns light into size. Where a colour is strong its
    dots grow into their neighbours and mix; where it is weak they shrink apart.
-   So the gradient is drawn by how far the three colours overlap. */
+   So the gradient is drawn by how far the three colours overlap. Contrast also
+   hardens the dots' edges, so a slight blur after it makes them soft again. */
 :root[data-library-style="subpixel"] body > .ambient {
-  filter: brightness(1.3) contrast(1.5) saturate(.8);
+  filter: brightness(1.3) contrast(1.5) saturate(.8) blur(calc(var(--sp-pitch) * .08));
   & > .subpixel-screen {
     background-position: 50% 50%, calc(50% + var(--sp-pitch) / 2) calc(50% + var(--sp-row)), 0 0;
   }
