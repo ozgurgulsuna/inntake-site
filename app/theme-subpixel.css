@@ -34,8 +34,9 @@
   /* ---- The photographed screen ------------------------------------------ */
   & body > .ambient { background: var(--background); }
 
-  /* Broad light coming in from the left, darker towards the top right. */
-  & body > .ambient div { filter: blur(70px) brightness(2.6); }
+  /* Broad light coming in from the left, darker towards the top right. The blur
+     grows with the window, so the three lights melt into one gradient. */
+  & body > .ambient div { filter: blur(max(70px, 8vmax)) brightness(2.6); }
   & body > .ambient div:nth-child(1) { top: -12%; left: -20%; width: 80vw; height: 110vh; opacity: .92; }
   & body > .ambient div:nth-child(2) { top: auto; bottom: -32%; left: 4%; right: auto; width: 62vw; height: 72vh; opacity: .72; }
   & body > .ambient div:nth-child(3) { top: 26%; left: 28%; width: 42vw; height: 60vh; opacity: .55; }
@@ -219,8 +220,13 @@
    Occlusion: the black mask sits slightly above the lights, so away from the
    centre it covers one side of each green and blue dot. Its holes line up in the
    middle and are spaced half a percent wider, which makes them slide outwards.
-   Banding: a camera's shutter catches the screen mid-refresh as a dim band. */
+   Banding: a camera's shutter catches the screen mid-refresh as dim bands that
+   roll down it. They repeat every 60vh, so one is always in view.
+   Dot size: the contrast step turns light into size. Where a colour is strong its
+   dots grow into their neighbours and mix; where it is weak they shrink apart.
+   So the gradient is drawn by how far the three colours overlap. */
 :root[data-library-style="subpixel"] body > .ambient {
+  filter: brightness(1.3) contrast(1.5) saturate(.8);
   & > .subpixel-screen {
     background-position: 50% 50%, calc(50% + var(--sp-pitch) / 2) calc(50% + var(--sp-row)), 0 0;
   }
@@ -251,15 +257,13 @@
   &::before {
     content: "";
     position: absolute;
-    inset: 0 0 auto;
+    inset: -60vh 0 0;
     z-index: 2;
-    height: 46vh;
-    background: linear-gradient(transparent, rgb(0 0 0 / .26) 45% 55%, transparent);
-    transform: translateY(-46vh);
-    animation: subpixel-band 16s linear infinite;
+    background: linear-gradient(transparent 20%, rgb(0 0 0 / .42) 42% 58%, transparent 80%) 0 0 / 100% 60vh;
+    animation: subpixel-band 11s linear infinite;
   }
 }
-@keyframes subpixel-band { to { transform: translateY(100vh); } }
+@keyframes subpixel-band { to { transform: translateY(60vh); } }
 
 /* The grids turn by under a degree, stretch by a few percent and slide by up
    to half a pitch, enough to move the bands where the colours meet. */
