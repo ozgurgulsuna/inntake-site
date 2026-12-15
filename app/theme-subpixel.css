@@ -10,6 +10,11 @@
   --line: rgba(255, 255, 255, 0.08);
   --sp-pitch: 8px;          /* horizontal distance between dots */
   --sp-row: 7px;            /* hex lattice row height (pitch × 0.866) */
+  /* Dot rings, as fractions of the pitch so the dots keep their shape at any size. */
+  --sp-r1: calc(var(--sp-pitch) * .1375);
+  --sp-r2: calc(var(--sp-pitch) * .25);
+  --sp-r3: calc(var(--sp-pitch) * .3625);
+  --sp-r4: calc(var(--sp-pitch) * .45);
   --sp-red: #ff5c4a;
   --sp-green: #5cff7c;
   --sp-blue: #5c80ff;
@@ -42,9 +47,9 @@
     overflow: hidden;
     mix-blend-mode: multiply;
     background:
-      radial-gradient(circle at 50% 25%, var(--sp-red) 0, var(--sp-red) 1.1px, color-mix(in srgb, var(--sp-red) 62%, transparent) 2px, color-mix(in srgb, var(--sp-red) 18%, transparent) 2.9px, transparent 3.6px)
+      radial-gradient(circle at 50% 25%, var(--sp-red) 0, var(--sp-red) var(--sp-r1), color-mix(in srgb, var(--sp-red) 62%, transparent) var(--sp-r2), color-mix(in srgb, var(--sp-red) 18%, transparent) var(--sp-r3), transparent var(--sp-r4))
         0 0 / var(--sp-pitch) calc(var(--sp-row) * 2),
-      radial-gradient(circle at 50% 25%, var(--sp-red) 0, var(--sp-red) 1.1px, color-mix(in srgb, var(--sp-red) 62%, transparent) 2px, color-mix(in srgb, var(--sp-red) 18%, transparent) 2.9px, transparent 3.6px)
+      radial-gradient(circle at 50% 25%, var(--sp-red) 0, var(--sp-red) var(--sp-r1), color-mix(in srgb, var(--sp-red) 62%, transparent) var(--sp-r2), color-mix(in srgb, var(--sp-red) 18%, transparent) var(--sp-r3), transparent var(--sp-r4))
         calc(var(--sp-pitch) / 2) var(--sp-row) / var(--sp-pitch) calc(var(--sp-row) * 2),
       var(--sp-gap);
   }
@@ -59,9 +64,9 @@
     will-change: transform;
     animation: subpixel-wave-g 26s ease-in-out infinite alternate;
     background:
-      radial-gradient(circle at 50% 25%, var(--sp-dot) 0, var(--sp-dot) 1.1px, color-mix(in srgb, var(--sp-dot) 62%, transparent) 2px, color-mix(in srgb, var(--sp-dot) 18%, transparent) 2.9px, transparent 3.6px)
+      radial-gradient(circle at 50% 25%, var(--sp-dot) 0, var(--sp-dot) var(--sp-r1), color-mix(in srgb, var(--sp-dot) 62%, transparent) var(--sp-r2), color-mix(in srgb, var(--sp-dot) 18%, transparent) var(--sp-r3), transparent var(--sp-r4))
         0 0 / var(--sp-pitch) calc(var(--sp-row) * 2),
-      radial-gradient(circle at 50% 25%, var(--sp-dot) 0, var(--sp-dot) 1.1px, color-mix(in srgb, var(--sp-dot) 62%, transparent) 2px, color-mix(in srgb, var(--sp-dot) 18%, transparent) 2.9px, transparent 3.6px)
+      radial-gradient(circle at 50% 25%, var(--sp-dot) 0, var(--sp-dot) var(--sp-r1), color-mix(in srgb, var(--sp-dot) 62%, transparent) var(--sp-r2), color-mix(in srgb, var(--sp-dot) 18%, transparent) var(--sp-r3), transparent var(--sp-r4))
         calc(var(--sp-pitch) / 2) var(--sp-row) / var(--sp-pitch) calc(var(--sp-row) * 2);
   }
   & body > .ambient > .subpixel-screen::before { --sp-dot: var(--sp-green); transform: rotate(-.45deg) scale(1.018); }
@@ -184,6 +189,17 @@
   & #table-wrap th { color: var(--muted); font: 600 11px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; text-transform: uppercase; letter-spacing: .05em; }
   & #empty { background: var(--sp-surface); border: 1px solid var(--line); border-radius: 14px; }
   & :is(button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+/* Keep the same close-up on any screen: about as many dots along the long edge
+   as a phone shows, and never smaller than the phone's 8px, so a wide desktop
+   window doesn't shrink the lattice into a fine mesh. Whole pixels keep the
+   dots crisp. Older browsers keep the fixed 8px lattice. */
+@supports (width: round(1px, 1px)) {
+  :root[data-library-style="subpixel"] {
+    --sp-pitch: round(max(8px, .92vmax), 1px);
+    --sp-row: round(var(--sp-pitch) * .875, 1px);
+  }
 }
 
 /* The grids drift a fraction of a degree and a fraction of a percent, which is
