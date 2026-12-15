@@ -14,7 +14,7 @@ const fragmentSource = `
 precision highp float;
 uniform vec2 size;      // CSS pixels
 uniform float scale;    // canvas pixels per CSS pixel
-uniform float pitch;    // CSS pixels between dots
+uniform vec2 cell;      // canvas pixels between dots, and between rows
 uniform float time;     // seconds
 uniform vec3 glowA, glowB, glowC;
 
@@ -77,7 +77,7 @@ void main() {
   float melt = (1. - exp(-2.4 * strength * strength)) * 1.1 * CENTRE_BLUR;
 
   // The dots.
-  vec2 p = (css - size * .5) / pitch;
+  vec2 p = (css * scale - floor(size * scale * .5)) / cell * vec2(1., .866025);
   p += WANDER * wander(p / WAVE, time * .32);
   float apart = SPLIT * mix(1., .7, melt);
   vec2 noise = p / (WAVE * .8);
@@ -150,7 +150,7 @@ function start() {
   gl.enableVertexAttribArray(corner);
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
 
-  const uniform = Object.fromEntries(['size', 'scale', 'pitch', 'time', 'glowA', 'glowB', 'glowC']
+  const uniform = Object.fromEntries(['size', 'scale', 'cell', 'time', 'glowA', 'glowB', 'glowC']
     .map(name => [name, gl.getUniformLocation(program, name)]));
   const names = ['--glow-a', '--glow-b', '--glow-c'];
   // The app fades its glow colours with a CSS transition, so after a change keep
@@ -173,7 +173,10 @@ function start() {
     }
     gl.uniform2f(uniform.size, width, height);
     gl.uniform1f(uniform.scale, w / width);
-    gl.uniform1f(uniform.pitch, Math.max(8, Math.max(width, height) * .0064));
+    // Whole pixels between dots and rows: otherwise each dot lands differently on the
+    // screen's own pixels, and that mismatch shows up as faint moiré.
+    const pitch = Math.round(Math.max(8, Math.max(width, height) * .0064) * w / width);
+    gl.uniform2f(uniform.cell, pitch, Math.round(pitch * .866));
     gl.uniform1f(uniform.time, clock);
     gl.uniform3fv(uniform.glowA, glow[0]);
     gl.uniform3fv(uniform.glowB, glow[1]);
