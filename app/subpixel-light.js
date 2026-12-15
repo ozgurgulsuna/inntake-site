@@ -26,8 +26,7 @@ const float RIM = 0.22;          // how hard the glass bends at its edge
 const float OUTSIDE = 0.12;      // light left in the darkest areas
 const float WAVE = 60.;          // length of the noise waves, in pitches
 const float WANDER = 0.35;       // shared dot movement, in pitches
-const float SPLIT = 0.06;        // how far each colour sits from its trio's middle, in pitches
-const float SPLIT_NOISE = 0.04;  // how much that distance varies
+const float SPLIT = 0.3333;      // each colour's distance from its trio's middle: a third spaces them evenly
 const float CLOUDS = 0.07;       // colour drift in the blurred areas
 
 vec2 hash(vec2 p) {
@@ -104,27 +103,26 @@ void main() {
   vec2 lens = css - away * ZOOM * exp(-reach * reach);
   vec2 p = (lens * scale - floor(size * scale * .5)) / cell * vec2(1., .866025);
   p += WANDER * wander(p / WAVE, time * .32);
-  float apart = SPLIT * mix(1., .7, melt);
   vec2 noise = p / (WAVE * .8);
   vec2 red = wander(noise + 17., time * .27);
   vec2 green = wander(noise + 53., time * .31);
   vec2 blue = wander(noise + 91., time * .23);
-  // The three colours form small triangles, which spreads them evenly; side by
-  // side they would join up into horizontal lines.
+  // The three colours form even triangles on one shared lattice. They keep the same
+  // distance everywhere, so they neither overlap nor drift into moiré bands.
   vec3 peak = vec3(
-    lattice(p + SPLIT_NOISE * red - apart * vec2(1., 0.)),
-    lattice(p + SPLIT_NOISE * green - apart * vec2(-.5, .866)),
-    lattice(p + SPLIT_NOISE * blue - apart * vec2(-.5, -.866)));
+    lattice(p - SPLIT * vec2(1., 0.)),
+    lattice(p - SPLIT * vec2(-.5, .866)),
+    lattice(p - SPLIT * vec2(-.5, -.866)));
 
   // Stronger light makes larger dots. A lens focuses green best and blue worst.
-  vec3 edge = mix(vec3(.72), vec3(.34), mix(light * light, vec3(heat), .5));
+  vec3 edge = mix(vec3(.72), vec3(.50), mix(light * light, vec3(heat), .5));
   // Small dots need an edge at least a pixel wide, or they shimmer.
   float crisp = max(.13, 1.9 / cell.x);
-  vec3 soft = mix(vec3(crisp), vec3(.58), melt) * vec3(1., .98, 1.03);
+  vec3 soft = mix(vec3(crisp), vec3(max(crisp, .34)), melt) * vec3(1., .98, 1.03);
   vec3 dots = smoothstep(edge - soft, edge + soft, peak);
   // Out of focus, they melt into soft clouds of whichever colour is ahead there.
   vec3 clouds = .56 + CLOUDS * vec3(red.x, green.x, blue.x);
-  dots = mix(dots, clouds, melt * mix(.34, .72, heat));
+  dots = mix(dots, clouds, melt * mix(.06, .30, heat));
 
   // Each row adds up to the same total, so equal light stays neutral.
   vec3 lit = light * dots;
@@ -134,7 +132,7 @@ void main() {
     dot(lit, vec3(.10, .16, 1.)));
   vec3 spill = light * mix(.04, .20, melt);
   colour = spill + min(colour, 1.) * (1. - spill);
-  colour = 1. - exp(-colour * (1.25 + BURN * heat));
+  colour = 1. - exp(-colour * (1.9 + BURN * heat));
 
   // Light catching the curved rim, strongest towards the top left.
   colour += vec3(.80, .86, 1.) * .07 * rim * (1. - rim) * 4. * smoothstep(.9, -.9, (q.x + q.y) * .5);
