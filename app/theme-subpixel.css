@@ -212,17 +212,6 @@
   }
 }
 
-/* Brighten each glow only until its strongest channel is full. A plain
-   brightness filter pushes soft colours past white and loses their tint. */
-@supports (color: color(from red srgb calc(r * min(2, 1 / max(r, g, b, .01))) g b)) {
-  :root[data-library-style="subpixel"] body > .ambient {
-    & div { filter: blur(70px); }
-    & div:nth-child(1) { background: color(from var(--glow-a) srgb calc(r * min(2.6, 1 / max(r, g, b, .01))) calc(g * min(2.6, 1 / max(r, g, b, .01))) calc(b * min(2.6, 1 / max(r, g, b, .01)))); }
-    & div:nth-child(2) { background: color(from var(--glow-b) srgb calc(r * min(2.6, 1 / max(r, g, b, .01))) calc(g * min(2.6, 1 / max(r, g, b, .01))) calc(b * min(2.6, 1 / max(r, g, b, .01)))); }
-    & div:nth-child(3) { background: color(from var(--glow-c) srgb calc(r * min(2.6, 1 / max(r, g, b, .01))) calc(g * min(2.6, 1 / max(r, g, b, .01))) calc(b * min(2.6, 1 / max(r, g, b, .01)))); }
-  }
-}
-
 /* The grids turn by under a degree, stretch by a few percent and slide by up
    to half a pitch, enough to move the bands where the colours meet. */
 @keyframes subpixel-veil-shift {
