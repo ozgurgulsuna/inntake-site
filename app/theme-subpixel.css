@@ -10,10 +10,11 @@
   --line: rgba(255, 255, 255, 0.08);
   --sp-pitch: 8px;          /* horizontal distance between dots */
   --sp-row: 7px;            /* hex lattice row height (pitch × 0.866) */
-  /* Each dot is a small solid disc with a hairline edge, sized from the pitch,
-     so dark gaps stay open between them. */
-  --sp-dot-r: calc(var(--sp-pitch) * .2);
-  --sp-dot-edge: calc(var(--sp-dot-r) + .6px);
+  /* Each dot is a small solid disc with a short, faint glow, sized from the
+     pitch, so dark gaps stay open between them. */
+  --sp-dot-r: calc(var(--sp-pitch) * .18);
+  --sp-dot-glow: calc(var(--sp-pitch) * .25);
+  --sp-dot-edge: calc(var(--sp-pitch) * .36);
   --sp-red: #ff5c4a;
   --sp-green: #5cff7c;
   --sp-blue: #5c80ff;
@@ -46,9 +47,9 @@
     overflow: hidden;
     mix-blend-mode: multiply;
     background:
-      radial-gradient(circle at 50% 25%, var(--sp-red) var(--sp-dot-r), transparent var(--sp-dot-edge))
+      radial-gradient(circle at 50% 25%, var(--sp-red) var(--sp-dot-r), color-mix(in srgb, var(--sp-red) 38%, transparent) var(--sp-dot-glow), transparent var(--sp-dot-edge))
         0 0 / var(--sp-pitch) calc(var(--sp-row) * 2),
-      radial-gradient(circle at 50% 25%, var(--sp-red) var(--sp-dot-r), transparent var(--sp-dot-edge))
+      radial-gradient(circle at 50% 25%, var(--sp-red) var(--sp-dot-r), color-mix(in srgb, var(--sp-red) 38%, transparent) var(--sp-dot-glow), transparent var(--sp-dot-edge))
         calc(var(--sp-pitch) / 2) var(--sp-row) / var(--sp-pitch) calc(var(--sp-row) * 2),
       var(--sp-gap);
   }
@@ -65,9 +66,9 @@
     will-change: transform;
     animation: subpixel-wave-g 26s ease-in-out infinite alternate;
     background:
-      radial-gradient(circle at 50% 25%, var(--sp-dot) var(--sp-dot-r), transparent var(--sp-dot-edge))
+      radial-gradient(circle at 50% 25%, var(--sp-dot) var(--sp-dot-r), color-mix(in srgb, var(--sp-dot) 38%, transparent) var(--sp-dot-glow), transparent var(--sp-dot-edge))
         var(--sp-shift) 0 / var(--sp-pitch) calc(var(--sp-row) * 2),
-      radial-gradient(circle at 50% 25%, var(--sp-dot) var(--sp-dot-r), transparent var(--sp-dot-edge))
+      radial-gradient(circle at 50% 25%, var(--sp-dot) var(--sp-dot-r), color-mix(in srgb, var(--sp-dot) 38%, transparent) var(--sp-dot-glow), transparent var(--sp-dot-edge))
         calc(var(--sp-pitch) / 2 + var(--sp-shift)) var(--sp-row) / var(--sp-pitch) calc(var(--sp-row) * 2);
   }
   & body > .ambient > .subpixel-screen::before {
