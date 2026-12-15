@@ -58,9 +58,9 @@ float lattice(vec2 p) {
 
 float pool(vec2 uv, vec2 centre, vec2 radius, vec3 phase) {
   centre += radius * (.50 * sin(vec2(time * .34, time * .29) + phase.xy) + .16 * sin(vec2(time * .61, time * .53) + phase.yz));
-  vec2 d = (uv - centre) / (radius * (1.22 + .20 * sin(time * .27 + phase.z)));
+  vec2 d = (uv - centre) / (radius * (1. + .14 * sin(time * .27 + phase.z)));
   // Steady across the middle, then a clear drop where the glow ends.
-  return exp(-.62 * pow(dot(d, d), 1.7));
+  return exp(-.70 * pow(dot(d, d), 2.4));
 }
 
 void main() {
