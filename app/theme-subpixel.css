@@ -258,6 +258,14 @@
   }
 }
 
+/* subpixel-light.js draws all of this with WebGL where it can, and then the
+   layers above step aside. The bezel stays on top. */
+:root[data-library-style="subpixel"] body > .ambient.has-subpixel-light {
+  filter: none;
+  & > :is(div, .subpixel-screen) { display: none; }
+  & > .subpixel-light { display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+}
+
 /* The grids turn by under a degree, stretch by a few percent and slide by up
    to half a pitch, enough to move the bands where the colours meet. */
 @keyframes subpixel-veil-shift {

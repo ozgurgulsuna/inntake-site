@@ -1,0 +1,233 @@
+// Draws the Subpixel style's background with WebGL: red, green and blue dots on
+// one shared lattice, each colour nudged by its own slow, smooth noise. Because
+// no grid is rotated or stretched against another, the colours meet in soft,
+// wandering patches instead of regular moiré bands. Where the light is strong
+// the dots swell, overlap and blur; where it is weak they are small and faint.
+// Without WebGL the stylesheet's own dots stay in place.
+
+const ambient = document.querySelector('body > .ambient');
+const root = document.documentElement;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+const vertexSource = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }';
+const fragmentSource = `
+precision highp float;
+uniform vec2 size;      // CSS pixels
+uniform float scale;    // canvas pixels per CSS pixel
+uniform float pitch;    // CSS pixels between dots
+uniform float time;     // seconds
+uniform vec3 glowA, glowB, glowC;
+
+const float CENTRE_BLUR = 1.0;   // how far bright dots melt together
+const float OUTSIDE = 0.12;      // light left in the darkest areas
+const float WANDER = 0.55;       // shared dot movement, in pitches
+const float SPLIT = 0.34;        // distance between colours, in pitches
+const float SPLIT_NOISE = 0.30;  // how much that distance varies
+
+vec2 hash(vec2 p) {
+  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+  return fract(sin(p) * 43758.5453);
+}
+
+// Smooth noise whose values breathe in place, from -1 to 1 in each direction.
+vec2 cells(vec2 p, float t) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * f * (f * (f * 6. - 15.) + 10.);
+  vec2 a = sin(hash(i) * 6.2832 + t);
+  vec2 b = sin(hash(i + vec2(1., 0.)) * 6.2832 + t);
+  vec2 c = sin(hash(i + vec2(0., 1.)) * 6.2832 + t);
+  vec2 d = sin(hash(i + vec2(1., 1.)) * 6.2832 + t);
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Two turned layers, so the noise's own square cells never show.
+vec2 wander(vec2 p, float t) {
+  return .6 * cells(mat2(.80, .60, -.60, .80) * p, t) +
+    .5 * cells(mat2(.38, -.92, .92, .38) * p * 1.37 + 7.3, t * 1.21);
+}
+
+// One soft peak (1) per dot of a hexagonal lattice, falling to 0 between them.
+float lattice(vec2 p) {
+  const float k = 6.28318, h = 0.57735;
+  return (cos(k * (p.x - h * p.y)) + cos(k * (p.x + h * p.y)) + cos(k * 2. * h * p.y) + 1.5) / 4.5;
+}
+
+float pool(vec2 uv, vec2 centre, vec2 radius, vec3 phase) {
+  centre += radius * .42 * sin(vec2(time * .19, time * .16) + phase.xy);
+  vec2 d = (uv - centre) / (radius * (1.12 + .16 * sin(time * .13 + phase.z)));
+  return exp(-1.25 * dot(d, d));
+}
+
+void main() {
+  vec2 css = vec2(gl_FragCoord.x, size.y * scale - gl_FragCoord.y) / scale;
+  vec2 uv = css / size;
+
+  // The light: three wide pools over a faint base.
+  vec3 light = glowA * OUTSIDE;
+  light = mix(light, glowA, .92 * pool(uv, vec2(.22, .40), vec2(.44, .55), vec3(0., 1.3, .4)));
+  light = mix(light, glowB, .74 * pool(uv, vec2(.36, .96), vec2(.42, .42), vec3(2.1, .2, 1.9)));
+  light = mix(light, glowC, .58 * pool(uv, vec2(.56, .56), vec2(.30, .38), vec3(4.0, 3.1, 3.3)));
+  float strength = max(light.r, max(light.g, light.b));
+  float melt = smoothstep(.22, .82, strength) * CENTRE_BLUR;
+
+  // The dots.
+  vec2 p = (css - size * .5) / pitch;
+  p += WANDER * wander(p / 13., time * .32);
+  float apart = SPLIT * mix(1., .8, melt);
+  vec2 noise = p / 9.;
+  vec2 red = wander(noise + 17., time * .27);
+  vec2 green = wander(noise + 53., time * .31);
+  vec2 blue = wander(noise + 91., time * .23);
+  vec3 peak = vec3(
+    lattice(p + SPLIT_NOISE * red),
+    lattice(p + SPLIT_NOISE * green - vec2(apart, 0.)),
+    lattice(p + SPLIT_NOISE * blue + vec2(apart, 0.)));
+
+  // Stronger light makes larger dots. A lens focuses green best and blue worst.
+  vec3 edge = mix(vec3(.74), vec3(.44), light);
+  vec3 soft = mix(vec3(.13), vec3(.58), melt) * vec3(1., .88, 1.18);
+  vec3 dots = smoothstep(edge - soft, edge + soft, peak);
+  // Out of focus, they melt into soft clouds of whichever colour is ahead there.
+  vec3 clouds = .47 + .24 * vec3(red.x, green.x, blue.x);
+  dots = mix(dots, clouds, melt * .74);
+
+  // Each row adds up to the same total, so equal light stays neutral.
+  vec3 lit = light * dots;
+  vec3 colour = vec3(
+    dot(lit, vec3(1., .10, .16)),
+    dot(lit, vec3(.10, .92, .24)),
+    dot(lit, vec3(.10, .16, 1.)));
+  vec3 spill = light * mix(.04, .20, melt);
+  colour = spill + min(colour, 1.) * (1. - spill);
+
+  // A trace of grain hides banding in the wide, smooth gradients.
+  colour += (hash(gl_FragCoord.xy).x - .5) / 255.;
+  gl_FragColor = vec4(colour, 1.);
+}`;
+
+const swatch = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+// Brighten each glow: half by plain gain, which fades soft colours to white, and half
+// only until its strongest channel is full, which keeps the tint. Gain alone loses the
+// colour and tint alone lets it take over.
+const readGlow = name => {
+  swatch.fillStyle = '#000';
+  swatch.fillStyle = getComputedStyle(ambient).getPropertyValue(name).trim();
+  swatch.fillRect(0, 0, 1, 1);
+  const colour = [...swatch.getImageData(0, 0, 1, 1).data].slice(0, 3).map(value => value / 255);
+  const tint = Math.min(2.6, 1 / Math.max(...colour, .01));
+  return colour.map(value => (Math.min(1, value * 2.6) + value * tint) / 2);
+};
+
+let view = null, unsupported = false;
+
+function start() {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'subpixel-light';
+  const gl = canvas.getContext('webgl', {alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power'});
+  if (!gl) return null;
+  const program = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const corner = gl.getAttribLocation(program, 'p');
+  gl.enableVertexAttribArray(corner);
+  gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+
+  const uniform = Object.fromEntries(['size', 'scale', 'pitch', 'time', 'glowA', 'glowB', 'glowC']
+    .map(name => [name, gl.getUniformLocation(program, name)]));
+  const names = ['--glow-a', '--glow-b', '--glow-c'];
+  // The app fades its glow colours with a CSS transition, so after a change keep
+  // reading them until that has finished.
+  let glow = names.map(readGlow), settled = performance.now() + 2000;
+  let frame = 0, last = 0, clock = 40, stopped = false;
+
+  const still = () => document.body.classList.contains('still-background') ||
+    (reducedMotion.matches && !document.body.classList.contains('motion-explicit'));
+
+  const draw = () => {
+    const width = innerWidth, height = innerHeight;
+    // Two canvas pixels per CSS pixel is plenty for soft dots; cap the total too.
+    const scale = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.6e6 / (width * height)));
+    const w = Math.round(width * scale), h = Math.round(height * scale);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      gl.viewport(0, 0, w, h);
+    }
+    gl.uniform2f(uniform.size, width, height);
+    gl.uniform1f(uniform.scale, w / width);
+    gl.uniform1f(uniform.pitch, Math.max(8, Math.max(width, height) * .0064));
+    gl.uniform1f(uniform.time, clock);
+    gl.uniform3fv(uniform.glowA, glow[0]);
+    gl.uniform3fv(uniform.glowB, glow[1]);
+    gl.uniform3fv(uniform.glowC, glow[2]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+
+  const tick = now => {
+    frame = 0;
+    if (stopped || document.hidden) return;
+    const fading = now < settled;
+    // The movement is slow, so 30 frames a second is enough and saves battery.
+    if (now - last >= 30) {
+      const step = Math.min(.1, (now - last) / 1000);
+      last = now;
+      if (!still()) clock += step;
+      if (fading) glow = names.map(readGlow);
+      draw();
+    }
+    if (!still() || fading) frame = requestAnimationFrame(tick);
+  };
+  const wake = () => { if (!frame && !stopped) frame = requestAnimationFrame(tick); };
+  const refresh = () => { settled = performance.now() + 2000; wake(); };
+  const resize = () => { if (!stopped) { draw(); wake(); } };
+  const lost = event => { event.preventDefault(); stop(); };
+
+  addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', refresh);
+  root.addEventListener('transitionend', refresh);
+  reducedMotion.addEventListener('change', wake);
+  canvas.addEventListener('webglcontextlost', lost);
+  canvas.addEventListener('webglcontextrestored', sync);
+  ambient.append(canvas);
+  ambient.classList.add('has-subpixel-light');
+  draw();
+  wake();
+
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    cancelAnimationFrame(frame);
+    removeEventListener('resize', resize);
+    document.removeEventListener('visibilitychange', refresh);
+    root.removeEventListener('transitionend', refresh);
+    reducedMotion.removeEventListener('change', wake);
+    canvas.remove();
+    ambient.classList.remove('has-subpixel-light');
+    view = null;
+  };
+  return {refresh, stop};
+}
+
+function sync() {
+  const wanted = root.dataset.libraryStyle === 'subpixel';
+  if (wanted && !view && !unsupported) {
+    view = start();
+    unsupported = !view;
+  } else if (!wanted && view) view.stop();
+  else view?.refresh();
+}
+
+if (ambient) {
+  new MutationObserver(sync).observe(root, {attributes: true});
+  new MutationObserver(() => view?.refresh()).observe(document.body, {attributes: true, attributeFilter: ['class']});
+  sync();
+}
