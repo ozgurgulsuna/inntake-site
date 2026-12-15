@@ -22,10 +22,11 @@ const float BURN = 1.1;          // overexposure in the hottest part
 const float ZOOM = 0.10;         // how much larger the pattern gets in the centre
 const float MARGIN = 8.;         // frame around the screen, in CSS pixels
 const float ROLL = 30.;          // width of the rolled glass edge, in CSS pixels
-const float OUTSIDE = 0.05;      // light left where the glow has ended
+const float OUTSIDE = 0.075;      // light left where the glow has ended
 const float WAVE = 60.;          // length of the noise waves, in pitches
 const float WANDER = 0.35;       // shared dot movement, in pitches
-const float SPLIT = 0.105;       // each colour's distance from its trio's middle: a third would keep them apart
+const float SPLIT = 0.14;        // each colour's distance from its trio's middle, inside the glow
+const float SPLIT_DARK = 0.29;   // and outside it, where a third would keep them fully apart
 const float MOIRE = 0.26;        // how strongly the mismatched grids show through
 const float CLOUDS = 0.12;       // colour drift in the blurred areas
 
@@ -116,19 +117,21 @@ void main() {
   vec2 red = wander(noise + 17., time * .27);
   vec2 green = wander(noise + 53., time * .31);
   vec2 blue = wander(noise + 91., time * .23);
+  // The colours come apart as the light fades.
+  float apart = mix(SPLIT_DARK, SPLIT, smoothstep(.08, .65, strength));
   // The three colours form small triangles on one shared lattice, close enough to
   // overlap a little. On their own they can't form moiré bands.
   vec3 peak = vec3(
-    lattice(p - SPLIT * vec2(1., 0.)),
-    lattice(p - SPLIT * vec2(-.5, .866)),
-    lattice(p - SPLIT * vec2(-.5, -.866)));
+    lattice(p - apart * vec2(1., 0.)),
+    lattice(p - apart * vec2(-.5, .866)),
+    lattice(p - apart * vec2(-.5, -.866)));
 
   // A hint of moiré: mix in slightly mismatched grids, whose wide, soft bands drift.
   float sway = .004 * sin(time * .13);
   peak = mix(peak, vec3(
-    askew(p - SPLIT * vec2(1., 0.), .012 + sway, 1.003),
-    askew(p - SPLIT * vec2(-.5, .866), -.011 + sway, 1.009),
-    askew(p - SPLIT * vec2(-.5, -.866), .004 - sway, .988)), MOIRE);
+    askew(p - apart * vec2(1., 0.), .012 + sway, 1.003),
+    askew(p - apart * vec2(-.5, .866), -.011 + sway, 1.009),
+    askew(p - apart * vec2(-.5, -.866), .004 - sway, .988)), MOIRE);
 
   // Stronger light makes larger dots. A lens focuses green best and blue worst.
   vec3 edge = mix(vec3(.68), vec3(.42), mix(light * light, vec3(heat), .5));
