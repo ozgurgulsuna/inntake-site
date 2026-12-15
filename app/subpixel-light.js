@@ -20,13 +20,13 @@ uniform vec3 glowA, glowB, glowC;
 
 const float CENTRE_BLUR = 1.0;   // how far bright dots melt together
 const float BURN = 1.1;          // overexposure in the hottest part
-const float ZOOM = 0.30;         // how much larger the pattern gets in the centre
-const float CURVE = 0.07;        // how far the screen bows
+const float ZOOM = 0.10;         // how much larger the pattern gets in the centre
+const float CURVE = 0.17;        // how far the corners bow; the centre stays flat
 const float RIM = 0.22;          // how hard the glass bends at its edge
 const float OUTSIDE = 0.12;      // light left in the darkest areas
 const float WAVE = 60.;          // length of the noise waves, in pitches
 const float WANDER = 0.35;       // shared dot movement, in pitches
-const float SPLIT = 0.3333;      // each colour's distance from its trio's middle: a third spaces them evenly
+const float SPLIT = 0.21;        // each colour's distance from its trio's middle: a third would keep them apart
 const float CLOUDS = 0.07;       // colour drift in the blurred areas
 
 vec2 hash(vec2 p) {
@@ -73,14 +73,17 @@ float inside(vec2 css) {
 void main() {
   vec2 css = vec2(gl_FragCoord.x, size.y * scale - gl_FragCoord.y) / scale;
 
-  // Curved glass: the picture bows outwards, and bends more sharply along the rim.
+  // Curved glass: flat in the middle, bowing towards the corners, with a sharper
+  // bend along the rim.
   float band = min(130., min(size.x, size.y) * .2);
   float depth = inside(css);
   float rim = pow(clamp(1. - depth / band, 0., 1.), 2.);
   vec2 slope = vec2(inside(css + vec2(1., 0.)) - inside(css - vec2(1., 0.)),
     inside(css + vec2(0., 1.)) - inside(css - vec2(0., 1.))) * .5;
   vec2 q = css / size * 2. - 1.;
-  css = size * .5 + (css - size * .5) * (1. + CURVE * q.yx * q.yx) - slope * rim * band * RIM;
+  float corner = q.x * q.x * q.y * q.y;
+  float bow = .25 * pow(dot(q, q) * .5, 2.) + .75 * corner;
+  css = size * .5 + (css - size * .5) * (1. + CURVE * bow) - slope * rim * band * RIM * mix(.45, 1., corner);
   vec2 uv = css / size;
 
   // The light: three wide pools over a faint base.
@@ -107,17 +110,17 @@ void main() {
   vec2 red = wander(noise + 17., time * .27);
   vec2 green = wander(noise + 53., time * .31);
   vec2 blue = wander(noise + 91., time * .23);
-  // The three colours form even triangles on one shared lattice. They keep the same
-  // distance everywhere, so they neither overlap nor drift into moiré bands.
+  // The three colours form small triangles on one shared lattice, close enough to
+  // overlap a little. The distance never changes, so no moiré bands can form.
   vec3 peak = vec3(
     lattice(p - SPLIT * vec2(1., 0.)),
     lattice(p - SPLIT * vec2(-.5, .866)),
     lattice(p - SPLIT * vec2(-.5, -.866)));
 
   // Stronger light makes larger dots. A lens focuses green best and blue worst.
-  vec3 edge = mix(vec3(.72), vec3(.50), mix(light * light, vec3(heat), .5));
+  vec3 edge = mix(vec3(.68), vec3(.42), mix(light * light, vec3(heat), .5));
   // Small dots need an edge at least a pixel wide, or they shimmer.
-  float crisp = max(.13, 1.9 / cell.x);
+  float crisp = max(.13, 1.9 / cell.x) * (1. + .6 * max(rim, corner));
   vec3 soft = mix(vec3(crisp), vec3(max(crisp, .34)), melt) * vec3(1., .98, 1.03);
   vec3 dots = smoothstep(edge - soft, edge + soft, peak);
   // Out of focus, they melt into soft clouds of whichever colour is ahead there.
@@ -132,7 +135,7 @@ void main() {
     dot(lit, vec3(.10, .16, 1.)));
   vec3 spill = light * mix(.04, .20, melt);
   colour = spill + min(colour, 1.) * (1. - spill);
-  colour = 1. - exp(-colour * (1.9 + BURN * heat));
+  colour = 1. - exp(-colour * (1.6 + BURN * heat));
 
   // Light catching the curved rim, strongest towards the top left.
   colour += vec3(.80, .86, 1.) * .07 * rim * (1. - rim) * 4. * smoothstep(.9, -.9, (q.x + q.y) * .5);
