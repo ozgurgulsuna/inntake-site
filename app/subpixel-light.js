@@ -20,9 +20,11 @@ uniform vec3 glowA, glowB, glowC;
 
 const float CENTRE_BLUR = 1.0;   // how far bright dots melt together
 const float OUTSIDE = 0.12;      // light left in the darkest areas
-const float WANDER = 0.55;       // shared dot movement, in pitches
-const float SPLIT = 0.34;        // distance between colours, in pitches
-const float SPLIT_NOISE = 0.30;  // how much that distance varies
+const float WAVE = 60.;          // length of the noise waves, in pitches
+const float WANDER = 0.35;       // shared dot movement, in pitches
+const float SPLIT = 0.31;        // how far each colour sits from its trio's middle, in pitches
+const float SPLIT_NOISE = 0.16;  // how much that distance varies
+const float CLOUDS = 0.07;       // colour drift in the blurred areas
 
 vec2 hash(vec2 p) {
   p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
@@ -72,24 +74,26 @@ void main() {
 
   // The dots.
   vec2 p = (css - size * .5) / pitch;
-  p += WANDER * wander(p / 13., time * .32);
+  p += WANDER * wander(p / WAVE, time * .32);
   float apart = SPLIT * mix(1., .8, melt);
-  vec2 noise = p / 9.;
+  vec2 noise = p / (WAVE * .8);
   vec2 red = wander(noise + 17., time * .27);
   vec2 green = wander(noise + 53., time * .31);
   vec2 blue = wander(noise + 91., time * .23);
+  // The three colours form small triangles, which spreads them evenly; side by
+  // side they would join up into horizontal lines.
   vec3 peak = vec3(
-    lattice(p + SPLIT_NOISE * red),
-    lattice(p + SPLIT_NOISE * green - vec2(apart, 0.)),
-    lattice(p + SPLIT_NOISE * blue + vec2(apart, 0.)));
+    lattice(p + SPLIT_NOISE * red - apart * vec2(1., 0.)),
+    lattice(p + SPLIT_NOISE * green - apart * vec2(-.5, .866)),
+    lattice(p + SPLIT_NOISE * blue - apart * vec2(-.5, -.866)));
 
   // Stronger light makes larger dots. A lens focuses green best and blue worst.
   vec3 edge = mix(vec3(.74), vec3(.44), light);
   vec3 soft = mix(vec3(.13), vec3(.58), melt) * vec3(1., .88, 1.18);
   vec3 dots = smoothstep(edge - soft, edge + soft, peak);
   // Out of focus, they melt into soft clouds of whichever colour is ahead there.
-  vec3 clouds = .47 + .24 * vec3(red.x, green.x, blue.x);
-  dots = mix(dots, clouds, melt * .74);
+  vec3 clouds = .56 + CLOUDS * vec3(red.x, green.x, blue.x);
+  dots = mix(dots, clouds, melt * .62);
 
   // Each row adds up to the same total, so equal light stays neutral.
   vec3 lit = light * dots;
