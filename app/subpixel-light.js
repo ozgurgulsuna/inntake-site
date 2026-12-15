@@ -21,13 +21,12 @@ uniform vec3 glowA, glowB, glowC;
 const float CENTRE_BLUR = 1.0;   // how far bright dots melt together
 const float BURN = 1.1;          // overexposure in the hottest part
 const float ZOOM = 0.10;         // how much larger the pattern gets in the centre
-const float CURVE = 0.17;        // how far the corners bow; the centre stays flat
-const float RIM = 0.22;          // how hard the glass bends at its edge
-const float OUTSIDE = 0.12;      // light left in the darkest areas
+const float RIM = 1.15;          // how sharply the glass bends right at the edges
+const float OUTSIDE = 0.05;      // light left where the glow has ended
 const float WAVE = 60.;          // length of the noise waves, in pitches
 const float WANDER = 0.35;       // shared dot movement, in pitches
 const float SPLIT = 0.21;        // each colour's distance from its trio's middle: a third would keep them apart
-const float CLOUDS = 0.07;       // colour drift in the blurred areas
+const float CLOUDS = 0.12;       // colour drift in the blurred areas
 
 vec2 hash(vec2 p) {
   p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
@@ -58,32 +57,22 @@ float lattice(vec2 p) {
 }
 
 float pool(vec2 uv, vec2 centre, vec2 radius, vec3 phase) {
-  centre += radius * .42 * sin(vec2(time * .19, time * .16) + phase.xy);
-  vec2 d = (uv - centre) / (radius * (1.12 + .16 * sin(time * .13 + phase.z)));
-  return exp(-1.25 * dot(d, d));
-}
-
-// Distance inwards from the rounded edge of the screen.
-float inside(vec2 css) {
-  float corner = min(52., size.x * .08);
-  vec2 q = abs(css - size * .5) - size * .5 + corner;
-  return corner - length(max(q, 0.)) - min(max(q.x, q.y), 0.);
+  centre += radius * (.50 * sin(vec2(time * .34, time * .29) + phase.xy) + .16 * sin(vec2(time * .61, time * .53) + phase.yz));
+  vec2 d = (uv - centre) / (radius * (1.22 + .20 * sin(time * .27 + phase.z)));
+  // Steady across the middle, then a clear drop where the glow ends.
+  return exp(-.62 * pow(dot(d, d), 1.7));
 }
 
 void main() {
   vec2 css = vec2(gl_FragCoord.x, size.y * scale - gl_FragCoord.y) / scale;
 
-  // Curved glass: flat in the middle, bowing towards the corners, with a sharper
-  // bend along the rim.
-  float band = min(130., min(size.x, size.y) * .2);
-  float depth = inside(css);
-  float rim = pow(clamp(1. - depth / band, 0., 1.), 2.);
-  vec2 slope = vec2(inside(css + vec2(1., 0.)) - inside(css - vec2(1., 0.)),
-    inside(css + vec2(0., 1.)) - inside(css - vec2(0., 1.))) * .5;
+  // Curved-edge glass: flat nearly everywhere, then a sharp bend in the last stretch.
+  // Each side bends on its own, so the corners round off without a crease.
   vec2 q = css / size * 2. - 1.;
-  float corner = q.x * q.x * q.y * q.y;
-  float bow = .25 * pow(dot(q, q) * .5, 2.) + .75 * corner;
-  css = size * .5 + (css - size * .5) * (1. + CURVE * bow) - slope * rim * band * RIM * mix(.45, 1., corner);
+  float reachIn = min(34., min(size.x, size.y) * .05);
+  vec2 bend = exp(-(size * .5 - abs(css - size * .5)) / reachIn);
+  float rim = 1. - (1. - bend.x) * (1. - bend.y);
+  css += sign(q) * bend * reachIn * RIM;
   vec2 uv = css / size;
 
   // The light: three wide pools over a faint base.
@@ -94,7 +83,7 @@ void main() {
   float strength = max(light.r, max(light.g, light.b));
   // Like an overexposed lamp: size and brightness peak in a small hot core, while
   // the blur lingers around it and fades out slowly.
-  float heat = pow(strength, 2.6);
+  float heat = pow(strength, 2.);
   float melt = (1. - exp(-2.4 * strength * strength)) * 1.1 * CENTRE_BLUR;
 
   // The dots.
@@ -105,7 +94,7 @@ void main() {
   float reach = length(away / (vec2(.42, .52) * max(size, size.yx * .6)));
   vec2 lens = css - away * ZOOM * exp(-reach * reach);
   vec2 p = (lens * scale - floor(size * scale * .5)) / cell * vec2(1., .866025);
-  p += WANDER * wander(p / WAVE, time * .32);
+  p += WANDER * wander(p / WAVE, time * .55);
   vec2 noise = p / (WAVE * .8);
   vec2 red = wander(noise + 17., time * .27);
   vec2 green = wander(noise + 53., time * .31);
@@ -120,12 +109,12 @@ void main() {
   // Stronger light makes larger dots. A lens focuses green best and blue worst.
   vec3 edge = mix(vec3(.68), vec3(.42), mix(light * light, vec3(heat), .5));
   // Small dots need an edge at least a pixel wide, or they shimmer.
-  float crisp = max(.13, 1.9 / cell.x) * (1. + .6 * max(rim, corner));
-  vec3 soft = mix(vec3(crisp), vec3(max(crisp, .34)), melt) * vec3(1., .98, 1.03);
+  float crisp = max(.20, 2.3 / cell.x) * (1. + rim);
+  vec3 soft = mix(vec3(crisp), vec3(max(crisp, .52)), melt) * vec3(1., .98, 1.03);
   vec3 dots = smoothstep(edge - soft, edge + soft, peak);
   // Out of focus, they melt into soft clouds of whichever colour is ahead there.
   vec3 clouds = .56 + CLOUDS * vec3(red.x, green.x, blue.x);
-  dots = mix(dots, clouds, melt * mix(.06, .30, heat));
+  dots = mix(dots, clouds, melt * mix(.16, .46, heat));
 
   // Each row adds up to the same total, so equal light stays neutral.
   vec3 lit = light * dots;
