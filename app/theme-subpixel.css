@@ -212,6 +212,55 @@
   }
 }
 
+/* ---- Real-screen artifacts ------------------------------------------------
+   Dispersion: a lens can't focus all three colours at once, so green is the
+   sharpest and blue the softest. (The grids' different scales already spread
+   the colours further apart away from the centre.)
+   Occlusion: the black mask sits slightly above the lights, so away from the
+   centre it covers one side of each green and blue dot. Its holes line up in the
+   middle and are spaced half a percent wider, which makes them slide outwards.
+   Banding: a camera's shutter catches the screen mid-refresh as a dim band. */
+:root[data-library-style="subpixel"] body > .ambient {
+  & > .subpixel-screen {
+    background-position: 50% 50%, calc(50% + var(--sp-pitch) / 2) calc(50% + var(--sp-row)), 0 0;
+  }
+  & > .subpixel-screen::before,
+  & > .subpixel-screen::after {
+    --sp-hole: radial-gradient(circle at 50% 25%, #000 calc(var(--sp-pitch) * .34), transparent calc(var(--sp-pitch) * .46));
+    --sp-hole-w: calc(var(--sp-pitch) * 1.005);
+    --sp-hole-h: calc(var(--sp-row) * 2.01);
+    background-position:
+      calc(50% + var(--sp-shift)) 50%,
+      calc(50% + var(--sp-pitch) / 2 + var(--sp-shift)) calc(50% + var(--sp-row));
+    mask-image: var(--sp-hole), var(--sp-hole);
+    mask-size: var(--sp-hole-w) var(--sp-hole-h);
+    mask-position:
+      calc(50% + var(--sp-shift)) 50%,
+      calc(50% + var(--sp-hole-w) / 2 + var(--sp-shift)) calc(50% + var(--sp-hole-h) / 2);
+  }
+  & > .subpixel-screen::before {
+    --sp-dot-r: calc(var(--sp-pitch) * .17);
+    --sp-dot-glow: calc(var(--sp-pitch) * .24);
+    --sp-dot-edge: calc(var(--sp-pitch) * .36);
+  }
+  & > .subpixel-screen::after {
+    --sp-dot-r: calc(var(--sp-pitch) * .15);
+    --sp-dot-glow: calc(var(--sp-pitch) * .32);
+    --sp-dot-edge: calc(var(--sp-pitch) * .435);
+  }
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 2;
+    height: 46vh;
+    background: linear-gradient(transparent, rgb(0 0 0 / .26) 45% 55%, transparent);
+    transform: translateY(-46vh);
+    animation: subpixel-band 16s linear infinite;
+  }
+}
+@keyframes subpixel-band { to { transform: translateY(100vh); } }
+
 /* The grids turn by under a degree, stretch by a few percent and slide by up
    to half a pitch, enough to move the bands where the colours meet. */
 @keyframes subpixel-veil-shift {
@@ -229,11 +278,13 @@
   100% { transform: rotate(-.8deg) scale(.98)  translate(calc(var(--sp-pitch) * .4), calc(var(--sp-pitch) * -.35)); }
 }
 
+:root[data-library-style="subpixel"] body.still-background > .ambient::before,
 :root[data-library-style="subpixel"] body.still-background > .ambient > .subpixel-screen::before,
 :root[data-library-style="subpixel"] body.still-background > .ambient > .subpixel-screen::after,
 :root[data-library-style="subpixel"] body.still-background > .safe-area-veil { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
+  :root[data-library-style="subpixel"] body:not(.motion-explicit) > .ambient::before,
   :root[data-library-style="subpixel"] body:not(.motion-explicit) > .ambient > .subpixel-screen::before,
   :root[data-library-style="subpixel"] body:not(.motion-explicit) > .ambient > .subpixel-screen::after,
   :root[data-library-style="subpixel"] body:not(.motion-explicit) > .safe-area-veil { animation: none; }
