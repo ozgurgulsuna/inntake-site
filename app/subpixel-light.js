@@ -20,6 +20,9 @@ uniform vec3 glowA, glowB, glowC;
 
 const float CENTRE_BLUR = 1.0;   // how far bright dots melt together
 const float BURN = 1.1;          // overexposure in the hottest part
+const float ZOOM = 0.30;         // how much larger the pattern gets in the centre
+const float CURVE = 0.07;        // how far the screen bows
+const float RIM = 0.22;          // how hard the glass bends at its edge
 const float OUTSIDE = 0.12;      // light left in the darkest areas
 const float WAVE = 60.;          // length of the noise waves, in pitches
 const float WANDER = 0.35;       // shared dot movement, in pitches
@@ -61,8 +64,24 @@ float pool(vec2 uv, vec2 centre, vec2 radius, vec3 phase) {
   return exp(-1.25 * dot(d, d));
 }
 
+// Distance inwards from the rounded edge of the screen.
+float inside(vec2 css) {
+  float corner = min(52., size.x * .08);
+  vec2 q = abs(css - size * .5) - size * .5 + corner;
+  return corner - length(max(q, 0.)) - min(max(q.x, q.y), 0.);
+}
+
 void main() {
   vec2 css = vec2(gl_FragCoord.x, size.y * scale - gl_FragCoord.y) / scale;
+
+  // Curved glass: the picture bows outwards, and bends more sharply along the rim.
+  float band = min(130., min(size.x, size.y) * .2);
+  float depth = inside(css);
+  float rim = pow(clamp(1. - depth / band, 0., 1.), 2.);
+  vec2 slope = vec2(inside(css + vec2(1., 0.)) - inside(css - vec2(1., 0.)),
+    inside(css + vec2(0., 1.)) - inside(css - vec2(0., 1.))) * .5;
+  vec2 q = css / size * 2. - 1.;
+  css = size * .5 + (css - size * .5) * (1. + CURVE * q.yx * q.yx) - slope * rim * band * RIM;
   vec2 uv = css / size;
 
   // The light: three wide pools over a faint base.
@@ -77,7 +96,13 @@ void main() {
   float melt = (1. - exp(-2.4 * strength * strength)) * 1.1 * CENTRE_BLUR;
 
   // The dots.
-  vec2 p = (css * scale - floor(size * scale * .5)) / cell * vec2(1., .866025);
+  // The pattern is magnified around the middle of the light and eases back to its
+  // normal size as the light falls off.
+  vec2 hot = size * (vec2(.37, .58) + .05 * sin(vec2(time * .11, time * .09 + 1.)));
+  vec2 away = css - hot;
+  float reach = length(away / (vec2(.42, .52) * max(size, size.yx * .6)));
+  vec2 lens = css - away * ZOOM * exp(-reach * reach);
+  vec2 p = (lens * scale - floor(size * scale * .5)) / cell * vec2(1., .866025);
   p += WANDER * wander(p / WAVE, time * .32);
   float apart = SPLIT * mix(1., .7, melt);
   vec2 noise = p / (WAVE * .8);
@@ -93,7 +118,9 @@ void main() {
 
   // Stronger light makes larger dots. A lens focuses green best and blue worst.
   vec3 edge = mix(vec3(.72), vec3(.34), mix(light * light, vec3(heat), .5));
-  vec3 soft = mix(vec3(.13), vec3(.58), melt) * vec3(1., .98, 1.03);
+  // Small dots need an edge at least a pixel wide, or they shimmer.
+  float crisp = max(.13, 1.9 / cell.x);
+  vec3 soft = mix(vec3(crisp), vec3(.58), melt) * vec3(1., .98, 1.03);
   vec3 dots = smoothstep(edge - soft, edge + soft, peak);
   // Out of focus, they melt into soft clouds of whichever colour is ahead there.
   vec3 clouds = .56 + CLOUDS * vec3(red.x, green.x, blue.x);
@@ -108,6 +135,9 @@ void main() {
   vec3 spill = light * mix(.04, .20, melt);
   colour = spill + min(colour, 1.) * (1. - spill);
   colour = 1. - exp(-colour * (1.25 + BURN * heat));
+
+  // Light catching the curved rim, strongest towards the top left.
+  colour += vec3(.80, .86, 1.) * .07 * rim * (1. - rim) * 4. * smoothstep(.9, -.9, (q.x + q.y) * .5);
 
   // A trace of grain hides banding in the wide, smooth gradients.
   colour += (hash(gl_FragCoord.xy).x - .5) / 255.;
@@ -175,7 +205,7 @@ function start() {
     gl.uniform1f(uniform.scale, w / width);
     // Whole pixels between dots and rows: otherwise each dot lands differently on the
     // screen's own pixels, and that mismatch shows up as faint moiré.
-    const pitch = Math.round(Math.max(8, Math.max(width, height) * .0064) * w / width);
+    const pitch = Math.max(6, Math.round(8 * w / width));
     gl.uniform2f(uniform.cell, pitch, Math.round(pitch * .866));
     gl.uniform1f(uniform.time, clock);
     gl.uniform3fv(uniform.glowA, glow[0]);
