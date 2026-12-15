@@ -25,7 +25,7 @@ const float RIM = 1.15;          // how sharply the glass bends right at the edg
 const float OUTSIDE = 0.05;      // light left where the glow has ended
 const float WAVE = 60.;          // length of the noise waves, in pitches
 const float WANDER = 0.35;       // shared dot movement, in pitches
-const float SPLIT = 0.21;        // each colour's distance from its trio's middle: a third would keep them apart
+const float SPLIT = 0.105;       // each colour's distance from its trio's middle: a third would keep them apart
 const float CLOUDS = 0.12;       // colour drift in the blurred areas
 
 vec2 hash(vec2 p) {
