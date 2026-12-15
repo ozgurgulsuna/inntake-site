@@ -16,6 +16,7 @@ uniform float scale;    // canvas pixels per CSS pixel
 uniform vec2 cell;      // canvas pixels between dots, and between rows
 uniform float time;     // seconds
 uniform vec3 glowA, glowB, glowC;
+uniform float radius;   // corner radius of the glass, in CSS pixels
 
 const float CENTRE_BLUR = 1.0;   // how far bright dots melt together
 const float BURN = 1.1;          // overexposure in the hottest part
@@ -74,7 +75,7 @@ float rollWidth() { return min(ROLL, min(size.x, size.y) * .05); }
 
 // Distance inwards from the rounded edge of the screen.
 float inside(vec2 css) {
-  float corner = max(clamp(size.x * .045, 20., 52.), rollWidth() * 1.3);
+  float corner = max(radius, rollWidth() * 1.3);
   vec2 q = abs(css - size * .5) - size * .5 + MARGIN + corner;
   return corner - length(max(q, 0.)) - min(max(q.x, q.y), 0.);
 }
@@ -181,6 +182,22 @@ const readGlow = name => {
   return colour.map(value => (Math.min(1, value * 2.6) + value * tint) / 2);
 };
 
+// Corner radius of each iPhone screen, by its size in points. Browsers don't report it.
+const screenCorners = {
+  '375x812': 42, '414x896': 41, '390x844': 47, '428x926': 53, '393x852': 55, '430x932': 55,
+  '402x874': 62, '440x956': 62, '420x912': 62,
+};
+// As a home-screen app the page fills the phone's screen, so the glass follows its corners,
+// drawn in by the 8px frame. Anywhere else the corner just scales with the window.
+const cornerRadius = width => {
+  if (navigator.standalone === true) {
+    const sides = [screen.width, screen.height].sort((a, b) => a - b);
+    const corner = screenCorners[sides.join('x')];
+    if (corner) return corner - 8;
+  }
+  return Math.min(52, Math.max(20, width * .045));
+};
+
 let view = null, unsupported = false;
 
 function start() {
@@ -204,7 +221,7 @@ function start() {
   gl.enableVertexAttribArray(corner);
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
 
-  const uniform = Object.fromEntries(['size', 'scale', 'cell', 'time', 'glowA', 'glowB', 'glowC']
+  const uniform = Object.fromEntries(['size', 'scale', 'cell', 'time', 'glowA', 'glowB', 'glowC', 'radius']
     .map(name => [name, gl.getUniformLocation(program, name)]));
   const names = ['--glow-a', '--glow-b', '--glow-c'];
   // The app fades its glow colours with a CSS transition, so after a change keep
@@ -216,7 +233,7 @@ function start() {
     (reducedMotion.matches && !document.body.classList.contains('motion-explicit'));
 
   const draw = () => {
-    const width = innerWidth, height = innerHeight;
+    const width = canvas.clientWidth || innerWidth, height = canvas.clientHeight || innerHeight;
     // Two canvas pixels per CSS pixel is plenty for soft dots; cap the total too.
     const scale = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.6e6 / (width * height)));
     const w = Math.round(width * scale), h = Math.round(height * scale);
@@ -232,6 +249,7 @@ function start() {
     const pitch = Math.max(6, Math.round(8 * w / width));
     gl.uniform2f(uniform.cell, pitch, Math.round(pitch * .866));
     gl.uniform1f(uniform.time, clock);
+    gl.uniform1f(uniform.radius, cornerRadius(width));
     gl.uniform3fv(uniform.glowA, glow[0]);
     gl.uniform3fv(uniform.glowB, glow[1]);
     gl.uniform3fv(uniform.glowC, glow[2]);
