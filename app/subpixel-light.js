@@ -19,10 +19,11 @@ uniform float time;     // seconds
 uniform vec3 glowA, glowB, glowC;
 
 const float CENTRE_BLUR = 1.0;   // how far bright dots melt together
+const float BURN = 1.1;          // overexposure in the hottest part
 const float OUTSIDE = 0.12;      // light left in the darkest areas
 const float WAVE = 60.;          // length of the noise waves, in pitches
 const float WANDER = 0.35;       // shared dot movement, in pitches
-const float SPLIT = 0.31;        // how far each colour sits from its trio's middle, in pitches
+const float SPLIT = 0.17;        // how far each colour sits from its trio's middle, in pitches
 const float SPLIT_NOISE = 0.16;  // how much that distance varies
 const float CLOUDS = 0.07;       // colour drift in the blurred areas
 
@@ -70,12 +71,15 @@ void main() {
   light = mix(light, glowB, .74 * pool(uv, vec2(.36, .96), vec2(.42, .42), vec3(2.1, .2, 1.9)));
   light = mix(light, glowC, .58 * pool(uv, vec2(.56, .56), vec2(.30, .38), vec3(4.0, 3.1, 3.3)));
   float strength = max(light.r, max(light.g, light.b));
-  float melt = smoothstep(.22, .82, strength) * CENTRE_BLUR;
+  // Like an overexposed lamp: size and brightness peak in a small hot core, while
+  // the blur lingers around it and fades out slowly.
+  float heat = pow(strength, 2.6);
+  float melt = (1. - exp(-2.4 * strength * strength)) * 1.1 * CENTRE_BLUR;
 
   // The dots.
   vec2 p = (css - size * .5) / pitch;
   p += WANDER * wander(p / WAVE, time * .32);
-  float apart = SPLIT * mix(1., .8, melt);
+  float apart = SPLIT * mix(1., .7, melt);
   vec2 noise = p / (WAVE * .8);
   vec2 red = wander(noise + 17., time * .27);
   vec2 green = wander(noise + 53., time * .31);
@@ -88,12 +92,12 @@ void main() {
     lattice(p + SPLIT_NOISE * blue - apart * vec2(-.5, -.866)));
 
   // Stronger light makes larger dots. A lens focuses green best and blue worst.
-  vec3 edge = mix(vec3(.74), vec3(.44), light);
-  vec3 soft = mix(vec3(.13), vec3(.58), melt) * vec3(1., .88, 1.18);
+  vec3 edge = mix(vec3(.72), vec3(.34), mix(light * light, vec3(heat), .5));
+  vec3 soft = mix(vec3(.13), vec3(.58), melt) * vec3(1., .95, 1.06);
   vec3 dots = smoothstep(edge - soft, edge + soft, peak);
   // Out of focus, they melt into soft clouds of whichever colour is ahead there.
   vec3 clouds = .56 + CLOUDS * vec3(red.x, green.x, blue.x);
-  dots = mix(dots, clouds, melt * .62);
+  dots = mix(dots, clouds, melt * mix(.34, .72, heat));
 
   // Each row adds up to the same total, so equal light stays neutral.
   vec3 lit = light * dots;
@@ -103,6 +107,7 @@ void main() {
     dot(lit, vec3(.10, .16, 1.)));
   vec3 spill = light * mix(.04, .20, melt);
   colour = spill + min(colour, 1.) * (1. - spill);
+  colour = 1. - exp(-colour * (1.25 + BURN * heat));
 
   // A trace of grain hides banding in the wide, smooth gradients.
   colour += (hash(gl_FragCoord.xy).x - .5) / 255.;
