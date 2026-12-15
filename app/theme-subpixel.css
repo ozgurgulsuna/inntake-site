@@ -259,11 +259,11 @@
 }
 
 /* subpixel-light.js draws all of this with WebGL where it can, and then the
-   layers above step aside. The bezel stays on top. */
+   layers above step aside, the bezel included. */
 :root[data-library-style="subpixel"] body > .ambient.has-subpixel-light {
   filter: none;
   & > :is(div, .subpixel-screen) { display: none; }
-  &::after { box-shadow: 0 0 0 96px var(--background), inset 0 0 10px 1px var(--background); }
+  &::after { display: none; }
   & > .subpixel-light { display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
 }
 

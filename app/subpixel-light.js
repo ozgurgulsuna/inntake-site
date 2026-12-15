@@ -1,7 +1,7 @@
 // Draws the Subpixel style's background with WebGL: red, green and blue dots close
 // together on one shared lattice, with a hint of moiré from faint, slightly mismatched
 // copies. Where the light is strong the dots swell, overlap and blur; where it ends they
-// are small and faint. The glass is flat and bends sharply along the screen's edges.
+// are small and faint. The glass is flat and rolls over sharply along the screen's edges.
 // Without WebGL the stylesheet's own dots stay in place.
 
 const ambient = document.querySelector('body > .ambient');
@@ -16,11 +16,13 @@ uniform float scale;    // canvas pixels per CSS pixel
 uniform vec2 cell;      // canvas pixels between dots, and between rows
 uniform float time;     // seconds
 uniform vec3 glowA, glowB, glowC;
+uniform vec3 frame;     // the colour around the screen
 
 const float CENTRE_BLUR = 1.0;   // how far bright dots melt together
 const float BURN = 1.1;          // overexposure in the hottest part
 const float ZOOM = 0.10;         // how much larger the pattern gets in the centre
-const float RIM = 1.55;          // how sharply the glass bends right at the edges
+const float MARGIN = 8.;         // frame around the screen, in CSS pixels
+const float ROLL = 30.;          // width of the rolled glass edge, in CSS pixels
 const float OUTSIDE = 0.05;      // light left where the glow has ended
 const float WAVE = 60.;          // length of the noise waves, in pitches
 const float WANDER = 0.35;       // shared dot movement, in pitches
@@ -68,17 +70,27 @@ float pool(vec2 uv, vec2 centre, vec2 radius, vec3 phase) {
   return exp(-.70 * pow(dot(d, d), 2.4));
 }
 
+float rollWidth() { return min(ROLL, min(size.x, size.y) * .05); }
+
+// Distance inwards from the rounded edge of the screen.
+float inside(vec2 css) {
+  float corner = max(clamp(size.x * .045, 20., 52.), rollWidth() * 1.3);
+  vec2 q = abs(css - size * .5) - size * .5 + MARGIN + corner;
+  return corner - length(max(q, 0.)) - min(max(q.x, q.y), 0.);
+}
+
 void main() {
   vec2 css = vec2(gl_FragCoord.x, size.y * scale - gl_FragCoord.y) / scale;
 
-  // Curved-edge glass: flat nearly everywhere, then a sharp bend in the last stretch.
-  // Each side bends on its own, so the corners round off without a crease.
+  // Glass with a rolled edge: flat across the screen, then a quarter circle that ends
+  // in a straight drop. The picture wraps around it, so dots crowd together there.
   vec2 q = css / size * 2. - 1.;
-  float reachIn = min(30., min(size.x, size.y) * .05);
-  vec2 inwards = (size * .5 - abs(css - size * .5)) / reachIn;
-  vec2 bend = exp(-inwards * inwards);
-  float rim = 1. - (1. - bend.x) * (1. - bend.y);
-  css += sign(q) * bend * reachIn * RIM;
+  float depth = inside(css);
+  float roll = clamp(1. - depth / rollWidth(), 0., .999);
+  float height = sqrt(1. - roll * roll);
+  vec2 inwards = vec2(inside(css + vec2(1., 0.)) - inside(css - vec2(1., 0.)),
+    inside(css + vec2(0., 1.)) - inside(css - vec2(0., 1.))) * .5;
+  css -= inwards * rollWidth() * (asin(roll) - roll);
   vec2 uv = css / size;
 
   // The light: three wide pools over a faint base.
@@ -122,7 +134,7 @@ void main() {
   // Stronger light makes larger dots. A lens focuses green best and blue worst.
   vec3 edge = mix(vec3(.68), vec3(.42), mix(light * light, vec3(heat), .5));
   // Small dots need an edge at least a pixel wide, or they shimmer.
-  float crisp = max(.20, 2.3 / cell.x) * (1. + rim);
+  float crisp = max(.20, 2.3 / cell.x) * min(1. / height, 4.);
   vec3 soft = mix(vec3(crisp), vec3(max(crisp, .52)), melt) * vec3(1., .98, 1.03);
   vec3 dots = smoothstep(edge - soft, edge + soft, peak);
   // Out of focus, they melt into soft clouds of whichever colour is ahead there.
@@ -139,8 +151,10 @@ void main() {
   colour = spill + min(colour, 1.) * (1. - spill);
   colour = 1. - exp(-colour * (1.6 + BURN * heat));
 
-  // Light catching the curved rim, strongest towards the top left.
-  colour += vec3(.80, .86, 1.) * .07 * rim * (1. - rim) * 4. * smoothstep(.9, -.9, (q.x + q.y) * .5);
+  // Light catching the shoulder of the roll, strongest towards the top left.
+  colour += vec3(.80, .86, 1.) * .07 * roll * roll * height * 2. * smoothstep(.9, -.9, (q.x + q.y) * .5);
+  // Brightness follows the shape of the glass, then the frame begins at once.
+  colour = mix(frame, colour * height, clamp(depth * scale + .5, 0., 1.));
 
   // A trace of grain hides banding in the wide, smooth gradients.
   colour += (hash(gl_FragCoord.xy).x - .5) / 255.;
@@ -148,14 +162,17 @@ void main() {
 }`;
 
 const swatch = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+const readColour = name => {
+  swatch.fillStyle = '#000';
+  swatch.fillStyle = getComputedStyle(ambient).getPropertyValue(name).trim();
+  swatch.fillRect(0, 0, 1, 1);
+  return [...swatch.getImageData(0, 0, 1, 1).data].slice(0, 3).map(value => value / 255);
+};
 // Brighten each glow: half by plain gain, which fades soft colours to white, and half
 // only until its strongest channel is full, which keeps the tint. Gain alone loses the
 // colour and tint alone lets it take over.
 const readGlow = name => {
-  swatch.fillStyle = '#000';
-  swatch.fillStyle = getComputedStyle(ambient).getPropertyValue(name).trim();
-  swatch.fillRect(0, 0, 1, 1);
-  const colour = [...swatch.getImageData(0, 0, 1, 1).data].slice(0, 3).map(value => value / 255);
+  const colour = readColour(name);
   const tint = Math.min(2.6, 1 / Math.max(...colour, .01));
   return colour.map(value => (Math.min(1, value * 2.6) + value * tint) / 2);
 };
@@ -183,12 +200,12 @@ function start() {
   gl.enableVertexAttribArray(corner);
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
 
-  const uniform = Object.fromEntries(['size', 'scale', 'cell', 'time', 'glowA', 'glowB', 'glowC']
+  const uniform = Object.fromEntries(['size', 'scale', 'cell', 'time', 'glowA', 'glowB', 'glowC', 'frame']
     .map(name => [name, gl.getUniformLocation(program, name)]));
   const names = ['--glow-a', '--glow-b', '--glow-c'];
   // The app fades its glow colours with a CSS transition, so after a change keep
   // reading them until that has finished.
-  let glow = names.map(readGlow), settled = performance.now() + 2000;
+  let glow = names.map(readGlow), surround = readColour('--background'), settled = performance.now() + 2000;
   let frame = 0, last = 0, clock = 40, stopped = false;
 
   const still = () => document.body.classList.contains('still-background') ||
@@ -214,6 +231,7 @@ function start() {
     gl.uniform3fv(uniform.glowA, glow[0]);
     gl.uniform3fv(uniform.glowB, glow[1]);
     gl.uniform3fv(uniform.glowC, glow[2]);
+    gl.uniform3fv(uniform.frame, surround);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
@@ -226,7 +244,10 @@ function start() {
       const step = Math.min(.1, (now - last) / 1000);
       last = now;
       if (!still()) clock += step;
-      if (fading) glow = names.map(readGlow);
+      if (fading) {
+        glow = names.map(readGlow);
+        surround = readColour('--background');
+      }
       draw();
     }
     if (!still() || fading) frame = requestAnimationFrame(tick);
